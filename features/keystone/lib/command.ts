@@ -14,6 +14,9 @@ import { canActOnYard, hasFlag, isStaff, type RoleFlag, type Session } from '../
  * - outside calls (Stripe) run only after commit, through `afterCommit`.
  */
 
+/** A database far from the app (hundreds of milliseconds a query) may need longer: DB_TRANSACTION_TIMEOUT_MS. */
+const TRANSACTION_TIMEOUT_MS = Number(process.env.DB_TRANSACTION_TIMEOUT_MS) || 60_000
+
 export class CommandError extends GraphQLError {
   constructor(message: string, code = 'COMMAND_REFUSED', extra: Record<string, unknown> = {}) {
     super(message, { extensions: { code, ...extra } })
@@ -182,7 +185,7 @@ export async function runCommand<I, R>(context: any, options: CommandOptions<I>,
           })
         }
         return { replay: false, value }
-      }, { maxWait: 10_000, timeout: 30_000 })
+      }, { maxWait: 10_000, timeout: TRANSACTION_TIMEOUT_MS })
       if (!result.replay) {
         for (const fn of after) {
           try { await fn() } catch (error) { console.error(`[${options.name}] after-commit step failed`, error) }

@@ -257,6 +257,9 @@
 .sf-footer p, .sf-footer li { margin: 0; font-size: 14px; color: var(--sf-footer-muted); }
 .sf-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .sf-footer a { color: var(--sf-footer-text); }
+.sf-footer .sf-footer-mail { display: inline-flex; align-items: flex-start; gap: 6px; max-width: 100%; }
+.sf-footer .sf-footer-mail svg { flex: none; margin-top: 2px; }
+.sf-footer .sf-footer-mail span { min-width: 0; overflow-wrap: break-word; }
 .sf-footer-base { border-top: 1px solid rgba(241, 223, 203, 0.18); padding: 14px 0 20px; font-size: 13px; color: var(--sf-footer-muted); display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .sf-footer-base a { color: var(--sf-footer-muted); text-decoration: none; }
 .sf-footer-base a:hover { color: var(--sf-footer-text); text-decoration: underline; }

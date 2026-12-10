@@ -111,7 +111,7 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
               <h3><IconPhone size={18} /> Contact</h3>
               <ul>
                 {phone ? <li><a href={telHref(phone)}>{phone}</a></li> : null}
-                {email ? <li><a href={`mailto:${email}`}><IconMail size={16} /> {email}</a></li> : null}
+                {email ? <li><a className="sf-footer-mail" href={`mailto:${email}`}><IconMail size={16} /><span>{breakableEmail(email)}</span></a></li> : null}
                 <li><Link href="/about">About us</Link></li>
               </ul>
             </div>
@@ -140,6 +140,11 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
       </footer>
     </div>
   );
+}
+
+/** Soft break points after "@" and before each dot, so a long address wraps at a natural place, never mid-word. */
+function breakableEmail(email: string) {
+  return email.split(/(?<=@)|(?=\.)/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]));
 }
 
 /** Whole sentences up to about `max` characters; never cuts mid-sentence. */

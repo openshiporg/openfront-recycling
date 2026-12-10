@@ -20,11 +20,9 @@ const fail = (r: { ok: false; code: string | null }, what: string, kind: 'buyer'
   ) : <LoadError what={what} />;
 
 /** A quantity in the listing's own unit: lb, kg, net ton or each. */
-function qty(value: string | null, unit: string) {
-  if (unit === 'lb' || unit === 'kg') return weight(value, unit);
-  if (!value) return '—';
-  const n = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value));
-  return unit === 'each' ? `${n} each` : `${n} ${unit === 'net_ton' ? 'net tons' : unit.replace(/_/g, ' ')}`;
+function qty(value: string | null, _priceUnit: string, weightUnit: string) {
+  // Offer weights are stored in the business's base weight unit, not the price's unit.
+  return weight(value, weightUnit);
 }
 
 async function money0() {
@@ -52,9 +50,9 @@ export async function CompanyOffersPage({ slug }: { slug: string }) {
                 <span className={badge(o.status, ['accepted'], ['countered'], ['declined', 'expired'])}>{label('offer', o.status)}</span>
               </div>
               <dl className="sf-grid sf-grid-3" style={{ margin: 0 }}>
-                <div><dt className="sf-small sf-muted">You offered</dt><dd style={{ margin: 0 }} className="sf-num">{qty(o.weight, o.unit)}{o.unitPrice ? ` at ${unitPriceText(o.unitPrice, cur)} ${perUnit(o.unit)}` : ''}</dd></div>
+                <div><dt className="sf-small sf-muted">You offered</dt><dd style={{ margin: 0 }} className="sf-num">{qty(o.weight, o.unit, biz.weightUnit)}{o.unitPrice ? ` at ${unitPriceText(o.unitPrice, cur)} ${perUnit(o.unit)}` : ''}</dd></div>
                 {o.pickupFrom ? <div><dt className="sf-small sf-muted">Pickup</dt><dd style={{ margin: 0 }}>{calendarDate(o.pickupFrom)}{o.pickupTo ? ` to ${calendarDate(o.pickupTo)}` : ''}</dd></div> : null}
-                {o.status === 'countered' ? <div><dt className="sf-small sf-muted">Yard’s counter</dt><dd style={{ margin: 0 }} className="sf-num"><strong>{o.counterUnitPrice ? `${unitPriceText(o.counterUnitPrice, cur)} ${perUnit(o.unit)}` : ''}{o.counterWeight ? ` for ${qty(o.counterWeight, o.unit)}` : ''}</strong>{o.expiresAt ? <div className="sf-small sf-muted">Answer by {dateTime(o.expiresAt)}</div> : null}</dd></div> : null}
+                {o.status === 'countered' ? <div><dt className="sf-small sf-muted">Yard’s counter</dt><dd style={{ margin: 0 }} className="sf-num"><strong>{o.counterUnitPrice ? `${unitPriceText(o.counterUnitPrice, cur)} ${perUnit(o.unit)}` : ''}{o.counterWeight ? ` for ${qty(o.counterWeight, o.unit, biz.weightUnit)}` : ''}</strong>{o.expiresAt ? <div className="sf-small sf-muted">Answer by {dateTime(o.expiresAt)}</div> : null}</dd></div> : null}
               </dl>
               {o.counterMessage ? <p className="sf-note" style={{ margin: 0 }}>{o.counterMessage}</p> : null}
               {o.decisionReason ? <p className="sf-small sf-muted" style={{ margin: 0 }}>Reason: {o.decisionReason}</p> : null}
@@ -151,7 +149,7 @@ export async function CompanyOrderPage({ slug, id }: { slug: string; id: string 
             ))}</tbody>
           </table>
         </div>
-        {o.terms ? <p className="sf-small sf-muted" style={{ margin: 0 }}>{o.terms}</p> : null}
+        {o.terms ? <p className="sf-small sf-muted" style={{ margin: 0 }}>{o.terms === 'fob_yard' ? 'FOB yard' : o.terms.replace(/_/g, ' ')}</p> : null}
       </section>
       <h2 className="sf-h3" style={{ margin: 0 }}>Loads</h2>
       {o.shipments.length === 0 ? <StateCard title="No loads booked yet">The yard books the truck and the load shows here with its weights and gate pass.</StateCard> : o.shipments.map((s) => <Shipment key={s.id} s={s} slug={slug} orderId={o.id} unit={biz.weightUnit} currencyCode={cur} />)}
@@ -264,7 +262,7 @@ export async function CompanyCausePage({ slug, saved }: { slug: string; saved?: 
                 {pct !== null ? <div className="sf-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${pct}% of goal`}><span style={{ width: `${pct}%` }} /></div> : null}
                 <div className="sf-cluster">
                   <Link className="sf-link" href={`${base(slug)}/donations?campaign=${c.id}`}>Donations</Link>
-                  {c.isPublic && c.status === 'active' ? <Link className="sf-link" href={`/donate/campaigns/${c.slug}`}>Public page</Link> : null}
+                  {c.isPublic && c.status === 'active' ? <Link className="sf-link" href={`/donate/${c.slug}`}>Public page</Link> : null}
                   {canRun && c.status !== 'ended' ? <EndCampaignButton id={c.id} /> : null}
                 </div>
                 {canRun && c.status !== 'ended' ? (

@@ -71,9 +71,9 @@ schema (checked 2026-11-22). **not built** = deliberately left out of this store
 | C9 | on `statements` | built (`accountCharges`) |
 | C10 | `invoices`, `invoices/[id]` | built (`accountInvoices`, `accountInvoice`, `payInvoiceByCard`) |
 | C11 | `reports`, `reports/csv` | built (`accountDiversionReport`) |
-| C12 | Certificates | not built: no portal read yet (`accountDocuments` per account, `requestTicketCertificate`); asked of the backend 2026-11-22 |
-| C13 | Team | not built: `inviteAccountContact` and `updateAccountContact` exist, but there is no team read for the portal; asked of the backend 2026-11-22. Staff invite contacts from the dashboard meanwhile. |
-| C14 | Company vehicles and tares | not built: no `accountVehicles` read yet; asked of the backend 2026-11-22 |
+| C12 | `documents` | built (`accountDocuments`, `requestTicketCertificate`; files download through the signed-in route) |
+| C13 | `team` | built (`accountTeam`, `inviteAccountContact`, `updateAccountContact`; admins only manage) |
+| C14 | `vehicles` | built (`accountVehicles`: plates, stored tare and its expiry) |
 
 ## Buyer
 

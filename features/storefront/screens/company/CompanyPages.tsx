@@ -23,10 +23,12 @@ export function companyTabs(a: Kinds | null): Array<[string, string]> {
   if (supplier) tabs.push(['/prices', 'Prices'], ['/tickets', 'Tickets'], ['/requests', 'Requests'], ['/containers', 'Containers'], ['/sites', 'Sites']);
   if (a?.isBuyer) tabs.push(['/offers', 'Offers'], ['/orders', 'Orders'], ['/claims', 'Claims']);
   if (a?.isNonprofit) tabs.push(['/cause', 'Our cause'], ['/donations', 'Donations']);
-  if (supplier || a?.isNonprofit) tabs.push(['/statements', 'Statements']);
+  if (supplier || a?.isNonprofit) tabs.push(['/statements', a?.isNonprofit && !supplier ? 'Disbursements' : 'Statements']);
   tabs.push(['/invoices', 'Invoices']);
   if (supplier) tabs.push(['/reports', 'Reports']);
   if (a?.isBuyer) tabs.push(['/purchases', 'Purchases']);
+  tabs.push(['/documents', 'Documents'], ['/team', 'Team']);
+  if (supplier) tabs.push(['/vehicles', 'Vehicles']);
   return tabs;
 }
 
@@ -354,14 +356,16 @@ export async function CompanyRequestPage({ slug, id, isNew, paid }: { slug: stri
 
 /** C8, C9 */
 export async function CompanyStatementsPage({ slug }: { slug: string }) {
-  const r = await getAccountStatements(slug);
+  const [r, mine] = await Promise.all([getAccountStatements(slug), getMyAccounts()]);
+  const account = mine.ok ? mine.data.find((a) => a.slug === slug) : null;
+  const nonprofit = Boolean(account?.isNonprofit && !account?.isSupplier);
   if (!r.ok) return <LoadError what="your statements" />;
   const { settlements, charges, currencyCode: cur } = r.data;
   return (
     <>
       <section className="sf-card sf-table-scroll" style={{ padding: 0 }} aria-labelledby="st-h">
-        <h2 id="st-h" className="sf-h3" style={{ margin: 0, padding: '16px 16px 0' }}>Settlements</h2>
-        {settlements.length === 0 ? <p className="sf-muted" style={{ padding: '0 16px 16px' }}>No settlements yet. Tickets on account are settled each cycle.</p> : (
+        <h2 id="st-h" className="sf-h3" style={{ margin: 0, padding: '16px 16px 0' }}>{nonprofit ? 'Disbursements' : 'Settlements'}</h2>
+        {settlements.length === 0 ? <p className="sf-muted" style={{ padding: '0 16px 16px' }}>{nonprofit ? 'No disbursements yet. When the yard pays out your credited donations, the period, amount and payment status appear here.' : 'No settlements yet. Tickets on account are settled each cycle.'}</p> : (
           <table className="sf-table">
             <thead><tr><th scope="col">Period</th><th scope="col" className="r">Tickets</th><th scope="col" className="r">Charges</th><th scope="col" className="r">Net</th><th scope="col">Status</th></tr></thead>
             <tbody>

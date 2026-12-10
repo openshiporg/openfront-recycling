@@ -52,6 +52,8 @@ Running it again adds nothing. `onboarding/riverside-metals.json` is a complete 
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Card payments (service fees, fee tickets, invoices). Cash, check, transfer and recorded wire payments work without them |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Password-reset and notification email |
 | `S3_BUCKET_NAME`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT` | Optional S3-compatible storage for photos and ID images. Files are stored locally (`UPLOAD_DIR`) without it |
+| `UPLOAD_DIR` | Where photos, ID images and documents are kept when no bucket is set (default `.runtime/uploads` inside the app). **On a host that replaces the app folder on each deploy, point it at a folder outside the app** and include it in backups |
+| `DB_TRANSACTION_TIMEOUT_MS` | Longest a single command may run (default 60000). Raise it only when the database is far from the app |
 | `PUBLIC_BASE_URL` / `NEXT_PUBLIC_SITE_URL` | Links in email and payment returns |
 | `DATABASE_CONNECTION_LIMIT` | Prisma pool size for the web process (default 15) |
 
