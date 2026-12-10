@@ -27,7 +27,7 @@ cp env.example .env   # set DATABASE_URL and SESSION_SECRET
 npm run dev           # keystone build, prisma migrate deploy, next dev
 ```
 
-Then set up the business. Either sign in as the first user, who becomes the Owner with every permission, and follow onboarding in the dashboard, or run it from the command line on a fresh database:
+Then set up the business. Either sign in as the first user, who becomes the Owner with every permission, open **Set up** in the dashboard (`/dashboard/platform/setup`) and fill in the one form, or run it from the command line on a fresh database:
 
 ```bash
 node --import tsx scripts/onboard.ts onboarding/riverside-metals.json
@@ -90,5 +90,27 @@ npm run test:integration -- tests/ticket-flow.integration.ts   # one file
 | `features/platform/`, `app/dashboard/` | Staff dashboard |
 | `app/api/` | GraphQL, payment webhooks, scale readings (`POST /api/scale-readings` with a per-scale key), MCP |
 | `migrations/` | Prisma migrations |
+
+### Staff dashboard screens
+
+Each desk is one folder in `features/platform/<desk>/` (`actions/` server actions, `screens/` the page, `types/`), with a thin route in `app/dashboard/(admin)/platform/<desk>/page.tsx` and one entry in `features/platform/lib/navigation.ts`.
+
+| Desk | Route | Who (role flag) |
+|---|---|---|
+| Scale house, ticket | `/dashboard/platform/scale-house` | `canManageTickets`, `canGradeTickets` |
+| Cashier | `/dashboard/platform/cashier` | `canPaySellers`, `canManageCashDrawers` |
+| Prices, Materials | `/dashboard/platform/pricing`, `/materials` | `canManagePricing` |
+| Sellers | `/dashboard/platform/sellers` | `canManageSellers` |
+| Accounts, applications | `/dashboard/platform/accounts` | `canManageAccounts` |
+| Inventory | `/dashboard/platform/inventory` | `canManageInventory` (review: `canApproveVariances`) |
+| Sales | `/dashboard/platform/sales` | `canManageSales` |
+| Dispatch | `/dashboard/platform/dispatch` | `canManageDispatch` |
+| My jobs (driver, phone) | `/dashboard/platform/driver` | `canDriveJobs` |
+| Compliance | `/dashboard/platform/compliance` | `canManageCompliance` |
+| Finance | `/dashboard/platform/finance` | `canManageFinance` |
+| Numbers | `/dashboard/platform/numbers` | `canViewReports` |
+| Set up | `/dashboard/platform/setup` | `canManageOnboarding` |
+
+**To add a staff action:** write the command in `features/keystone/commands/` with `runCommand` (it gives you the permission check, yard check, idempotency key, transaction and audit event), add it to the type definitions in the same file, then run `npx keystone build --no-ui` to refresh `schema.graphql`. In the desk's `actions/index.ts` add a server action that calls it through `platformRequest` and `act()` (`features/platform/lib/act.ts`). On the screen, add a `CommandDialog` (`features/platform/lib/CommandDialog.tsx`): you describe the fields, and it renders the form, shows refusals in plain words and refreshes the page. Staff-only reads that join several lists live in `features/keystone/commands/staff-boards.ts` and `staff-desks.ts`. Add an integration test beside the others in `tests/`.
 
 **Access, in short.** Staff hold a role with flags such as `canManageTickets`, `canPaySellers` and `canManagePricing`, and they act only at their assigned yards. Owners act at every yard. Customers see only their own seller records, and only the accounts where they are an active contact. Every customer read proves that ownership first, and a record owned by someone else answers "not found".

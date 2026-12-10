@@ -98,4 +98,84 @@ test('scale-house board, drawer, price grid and seller search follow real record
   await assert.rejects(gql(grader, `query($y: ID!) { collectQueue(yardId: $y) { invoiceId } }`, { y: yard.id }), /cannot see/)
 })
 
+test('staff desks: loading list, job board, driver list, stock review and the yard numbers follow real records and the yard', async () => {
+  const code = `D${run.slice(0, 4)}`
+  const yard = await prisma.yard.create({ data: { name: `Desk Yard ${run}`, code, slug: `desk-${run.toLowerCase()}`, status: 'active', timezone: 'America/New_York' } })
+  const other = await prisma.yard.create({ data: { name: `Desk Other ${run}`, code: `E${run.slice(0, 4)}`, slug: `desk-other-${run.toLowerCase()}`, status: 'active' } })
+  const mat = await prisma.material.create({ data: { name: `Heavy Melt ${run}`, slug: `hm-${run.toLowerCase()}`, code: `HM${run}`, defaultUnit: 'lb', isActive: true } })
+  const mill = await prisma.account.create({ data: { name: `Mill ${run}`, slug: `mill-${run.toLowerCase()}`, status: 'active', isBuyer: true } })
+  const owner = await staff(Object.fromEntries(ROLE_FLAGS.map((f) => [f, true])), [yard.id])
+  const outsider = await staff(Object.fromEntries(ROLE_FLAGS.filter((f) => f !== 'canManageSettings').map((f) => [f, true])), [other.id])
+  const driver = await staff({ canAccessDashboard: true, canDriveJobs: true }, [yard.id])
+  const otherDriver = await staff({ canAccessDashboard: true, canDriveJobs: true }, [other.id])
+  const scale = await staff({ canAccessDashboard: true, canManageTickets: true }, [yard.id])
+
+  // Loading list: only scheduled shipments on live orders at this yard.
+  const order = await prisma.salesOrder.create({ data: { number: Math.floor(Math.random() * 1e9), yardId: yard.id, accountId: mill.id, status: 'confirmed', lines: { create: [{ materialId: mat.id, materialName: mat.name, weight: '40000', unitPrice: '0.14' }] } } })
+  const ship = (data: any) => prisma.shipment.create({ data: { number: Math.floor(Math.random() * 1e9), orderId: order.id, status: 'scheduled', carrier: 'Valley Freight', truckPlate: 'PNV4410', ...data } })
+  const due = await ship({})
+  await ship({ status: 'loaded' })
+  await ship({ status: 'cancelled' })
+  const load = (await gql(scale, `query($y: ID!) { shipmentsToLoad(yardId: $y) { shipmentId orderNumber buyerName carrier truckPlate materials } }`, { y: yard.id })).shipmentsToLoad
+  assert.deepEqual(load.map((l: any) => [l.shipmentId, l.orderNumber, l.buyerName, l.carrier, l.truckPlate]), [[due.id, order.number, mill.name, 'Valley Freight', 'PNV4410']])
+  assert.match(load[0].materials[0], new RegExp(`Heavy Melt ${run} 40000`))
+  await assert.rejects(gql(outsider, `query($y: ID!) { shipmentsToLoad(yardId: $y) { shipmentId } }`, { y: yard.id }), /yard/)
+  await assert.rejects(gql(driver, `query($y: ID!) { shipmentsToLoad(yardId: $y) { shipmentId } }`, { y: yard.id }))
+
+  // Drivers who can be given a job here, and each driver's own list.
+  await prisma.user.update({ where: { id: driver.session.itemId }, data: { yards: { connect: { id: yard.id } } } })
+  await prisma.user.update({ where: { id: otherDriver.session.itemId }, data: { yards: { connect: { id: other.id } } } })
+  const names = (await gql(owner, `query($y: ID!) { dispatchDrivers(yardId: $y) { id } }`, { y: yard.id })).dispatchDrivers.map((d: any) => d.id)
+  assert.ok(names.includes(driver.session.itemId) && !names.includes(otherDriver.session.itemId))
+  const site = await prisma.serviceSite.create({ data: { accountId: mill.id, name: 'Dock 2', addressLine1: '410 Furnace Rd', city: 'Youngstown', region: 'OH', postalCode: '44502', contactName: 'Luis Ortega', contactPhone: '330-555-0144' } })
+  const job = (data: any) => prisma.dispatchJob.create({ data: { number: Math.floor(Math.random() * 1e9), yardId: yard.id, kind: 'deliver', status: 'assigned', scheduledDate: new Date(), siteId: site.id, ...data } })
+  const mine = await job({ driverId: driver.session.itemId })
+  const unassigned = await job({ status: 'planned' })
+  const old = await job({ driverId: driver.session.itemId, status: 'completed', completedAt: new Date(Date.now() - 20 * 86_400_000) })
+  const fields = `jobId status driverId address contact`
+  const board = (await gql(owner, `query($y: ID!) { dispatchJobBoard(yardId: $y) { ${fields} } }`, { y: yard.id })).dispatchJobBoard
+  assert.deepEqual(board.map((j: any) => j.jobId).sort(), [mine.id, unassigned.id].sort(), 'a job finished three weeks ago is off the board')
+  assert.equal(board.find((j: any) => j.jobId === mine.id).address, '410 Furnace Rd, Youngstown, OH, 44502')
+  assert.equal(board.find((j: any) => j.jobId === mine.id).contact, 'Luis Ortega · 330-555-0144')
+  const own = (await gql(driver, `query { myDispatchJobs { ${fields} } }`)).myDispatchJobs
+  assert.deepEqual(own.map((j: any) => j.jobId), [mine.id])
+  assert.deepEqual((await gql(otherDriver, `query { myDispatchJobs { jobId } }`)).myDispatchJobs, [])
+  await assert.rejects(gql(driver, `query($y: ID!) { dispatchJobBoard(yardId: $y) { jobId } }`, { y: yard.id }))
+  await assert.rejects(gql(outsider, `query($y: ID!) { dispatchJobBoard(yardId: $y) { jobId } }`, { y: yard.id }), /yard/)
+  assert.ok(old.id)
+
+  // Stock movements flagged for review leave the queue once someone has reviewed them.
+  const move = (key: string, needsReview: boolean) => prisma.inventoryMovement.create({ data: { yardId: yard.id, materialId: mat.id, kind: 'adjust', weightDelta: '-900', weightAfter: '100', needsReview, reason: 'Stock count', referenceKey: `${key}-${run}`, occurredAt: new Date() } })
+  const flagged = await move('flag', true)
+  const seen = await move('seen', true)
+  await move('plain', false)
+  await prisma.auditEvent.create({ data: { eventType: 'inventory.reviewed', aggregateType: 'InventoryMovement', aggregateId: seen.id } })
+  const review = (await gql(owner, `query($y: ID!) { inventoryReviewQueue(yardId: $y) { movementId materialName weightDelta reason } }`, { y: yard.id })).inventoryReviewQueue
+  assert.deepEqual(review.map((r: any) => [r.movementId, r.materialName, Number(r.weightDelta), r.reason]), [[flagged.id, mat.name, -900, 'Stock count']])
+  await assert.rejects(gql(scale, `query($y: ID!) { inventoryReviewQueue(yardId: $y) { movementId } }`, { y: yard.id }))
+
+  // Numbers: bought and shipped by material, paid out and collected by method, for the yard's local days.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
+  const ticket = (data: any, line: any) => prisma.scaleTicket.create({ data: { yardId: yard.id, number: Math.floor(Math.random() * 1e6), status: 'completed', completedAt: new Date(), ...data, lines: { create: [{ materialId: mat.id, materialName: mat.name, ...line }] } } })
+  const buy1 = await ticket({ direction: 'inbound', totalCents: 12000 }, { payWeight: '1000', amountCents: 12000 })
+  await ticket({ direction: 'inbound', totalCents: 6000 }, { payWeight: '500', amountCents: 6000 })
+  const sale = await ticket({ direction: 'outbound', totalCents: 56000 }, { payWeight: '4000', amountCents: 56000 })
+  await ticket({ direction: 'inbound', totalCents: 99900, completedAt: new Date(Date.now() - 3 * 86_400_000) }, { payWeight: '9', amountCents: 99900 })
+  await prisma.scaleTicket.create({ data: { yardId: other.id, number: 1, direction: 'inbound', status: 'completed', completedAt: new Date(), totalCents: 77700 } })
+  await prisma.payout.create({ data: { ticketId: buy1.id, amountCents: 12000, method: 'cash', status: 'paid', paidAt: new Date() } })
+  const invoice = await prisma.invoice.create({ data: { number: Math.floor(Math.random() * 1e9), accountId: mill.id, ticketId: sale.id, kind: 'sale', status: 'paid', subtotalCents: 56000, totalCents: 56000, paidCents: 56000 } })
+  await prisma.payment.create({ data: { invoiceId: invoice.id, amountCents: 56000, method: 'wire', status: 'succeeded', receivedAt: new Date() } })
+  const q = `query($y: ID!, $f: String!, $t: String!) { yardNumbers(yardId: $y, from: $f, to: $t) { inboundTickets inboundCents outboundTickets outboundCents bought { label count weight cents } shipped { label weight cents } paidOut { label count cents } collected { label cents } } }`
+  const n = (await gql(owner, q, { y: yard.id, f: today, t: today })).yardNumbers
+  assert.deepEqual([n.inboundTickets, n.inboundCents, n.outboundTickets, n.outboundCents], [2, 18000, 1, 56000])
+  assert.deepEqual(n.bought.map((r: any) => [r.label, r.count, Number(r.weight), r.cents]), [[mat.name, 2, 1500, 18000]])
+  assert.deepEqual(n.shipped.map((r: any) => [r.label, Number(r.weight), r.cents]), [[mat.name, 4000, 56000]])
+  assert.deepEqual(n.paidOut, [{ label: 'cash', count: 1, cents: 12000 }])
+  assert.deepEqual(n.collected, [{ label: 'wire', cents: 56000 }])
+  await assert.rejects(gql(owner, q, { y: yard.id, f: '2024-01-01', t: today }), /up to 400 days/)
+  await assert.rejects(gql(owner, q, { y: yard.id, f: 'yesterday', t: today }), /up to 400 days/)
+  await assert.rejects(gql(outsider, q, { y: yard.id, f: today, t: today }), /yard/)
+  await assert.rejects(gql(scale, q, { y: yard.id, f: today, t: today }))
+})
+
 test.after(async () => { await prisma.$disconnect() })

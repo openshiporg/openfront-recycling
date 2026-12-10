@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Notice, Pill, StatusDot, Track, selectClass } from '@/features/platform/lib/ui';
-import { createSellerAction, openTicketAction, searchAccountsAction, searchSellersAction } from '../actions';
+import { createSellerAction, openTicketAction, searchAccountsAction, searchSellersAction, shipmentsToLoadAction, type ShipmentChoice } from '../actions';
 import type { SellerHit } from '../types';
 import { humanize } from '../utils/format';
 
@@ -28,6 +28,7 @@ export function NewTicketDrawer({ yardId, yardName, visit }: { yardId: string; y
   const [plate, setPlate] = useState(visit?.plate || '');
   const [region, setRegion] = useState('');
   const [notes, setNotes] = useState('');
+  const [shipment, setShipment] = useState<ShipmentChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const keyRef = useRef<string>('');
@@ -41,12 +42,14 @@ export function NewTicketDrawer({ yardId, yardName, visit }: { yardId: string; y
     if (mode === 'pass' && !code) { setError('Scan or type the pass code.'); return; }
     if (direction === 'inbound' && mode === 'retail' && !party && !visit) { setError('Find or add the seller first.'); return; }
     if (direction === 'inbound' && mode === 'commercial' && !party) { setError('Pick the account.'); return; }
+    if (direction === 'outbound' && !shipment) { setError('Pick the shipment this truck is loading.'); return; }
     if (!keyRef.current) keyRef.current = `open:${crypto.randomUUID()}`;
     start(async () => {
       const r = await openTicketAction({
         yardId, direction,
         sellerId: party?.kind === 'seller' ? party.id : undefined,
-        accountId: party?.kind === 'account' ? party.id : undefined,
+        accountId: direction === 'inbound' && party?.kind === 'account' ? party.id : undefined,
+        shipmentId: direction === 'outbound' ? shipment?.shipmentId : undefined,
         vehiclePlate: plate, vehiclePlateRegion: region, visitCode: visit?.code || code || undefined, notes,
         idempotencyKey: keyRef.current,
       });
@@ -73,7 +76,7 @@ export function NewTicketDrawer({ yardId, yardName, visit }: { yardId: string; y
                 <div className="flex flex-col gap-2">
                   <Label>Direction</Label>
                   <Track label="Direction">
-                    <Pill variant="flat" aria-pressed={direction === 'inbound'} onClick={() => setDirection('inbound')}>Buying (inbound)</Pill>
+                    <Pill variant="flat" aria-pressed={direction === 'inbound'} onClick={() => { setDirection('inbound'); setShipment(null); }}>Buying (inbound)</Pill>
                     <Pill variant="flat" aria-pressed={direction === 'outbound'} onClick={() => { setDirection('outbound'); setMode('commercial'); setParty(null); }}>Shipping (outbound)</Pill>
                   </Track>
                 </div>
@@ -87,7 +90,9 @@ export function NewTicketDrawer({ yardId, yardName, visit }: { yardId: string; y
                     </Track>
                   </div>
                 ) : null}
-                {mode === 'pass' && direction === 'inbound' ? (
+                {direction === 'outbound' ? (
+                  <ShipmentPicker yardId={yardId} picked={shipment} onPick={(s) => { setShipment(s); if (s?.truckPlate) setPlate(s.truckPlate); }} />
+                ) : mode === 'pass' ? (
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="nt-pass">Pass code</Label>
                     <Input id="nt-pass" autoFocus value={passCode} onChange={(e) => setPassCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} placeholder="Scan the QR or type the code" autoComplete="off" className="font-mono uppercase" />
@@ -101,7 +106,7 @@ export function NewTicketDrawer({ yardId, yardName, visit }: { yardId: string; y
                 ) : mode === 'retail' ? (
                   <SellerFinder onPick={(s) => { setParty({ kind: 'seller', id: s.id, name: s.name, status: s.status }); if (!plate && s.plates[0]) setPlate(s.plates[0].split(' ')[0]); }} />
                 ) : (
-                  <AccountFinder optional={direction === 'outbound'} onPick={(a) => setParty({ kind: 'account', id: a.id, name: a.name })} />
+                  <AccountFinder onPick={(a) => setParty({ kind: 'account', id: a.id, name: a.name })} />
                 )}
               </>
             ) : (
@@ -226,7 +231,41 @@ function NewSellerForm({ initialName, onCreated, onCancel }: { initialName: stri
   );
 }
 
-function AccountFinder({ onPick, optional }: { onPick: (a: { id: string; name: string }) => void; optional?: boolean }) {
+function ShipmentPicker({ yardId, picked, onPick }: { yardId: string; picked: ShipmentChoice | null; onPick: (s: ShipmentChoice | null) => void }) {
+  const [list, setList] = useState<ShipmentChoice[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    shipmentsToLoadAction(yardId).then((r) => { if (!live) return; if (r.ok) setList(r.shipments); else setError(r.error); }).catch(() => { if (live) setError('The shipments could not be loaded. Close and open this panel again.'); });
+    return () => { live = false; };
+  }, [yardId]);
+  const line = (s: ShipmentChoice) => [s.carrier, s.truckPlate, s.scheduledFor ? new Date(s.scheduledFor).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''].filter(Boolean).join(' · ');
+  if (picked) return (
+    <div className="flex items-center justify-between gap-2 rounded-[6px] border p-3 text-sm">
+      <span><StatusDot tone="live" />Shipment {picked.number} · {picked.buyerName}</span>
+      <Pill size="sm" variant="flat" onClick={() => onPick(null)}>Change</Pill>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>Shipment to load</Label>
+      {error ? <Notice tone="alert">{error}</Notice> : list === null ? <p className="text-sm text-muted-foreground">Loading shipments…</p> : list.length ? (
+        <ul className="flex max-h-72 flex-col divide-y overflow-y-auto rounded-[6px] border">
+          {list.map((s) => (
+            <li key={s.shipmentId}>
+              <button type="button" onClick={() => onPick(s)} className="w-full px-3 py-2 text-left text-sm hover:bg-muted/60">
+                <span className="font-medium">Shipment {s.number} · {s.buyerName}</span> <span className="text-xs text-muted-foreground">Order {s.orderNumber}</span>
+                <p className="text-xs text-muted-foreground">{[line(s), s.materials.join(', ')].filter(Boolean).join(' · ')}</p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">No shipment is scheduled at this yard. Sales schedules a shipment on a confirmed order; then it shows here.</p>}
+    </div>
+  );
+}
+
+function AccountFinder({ onPick }: { onPick: (a: { id: string; name: string }) => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Array<{ id: string; name: string; accountNumber: string | null; status: string }>>([]);
   const [error, setError] = useState<string | null>(null);
@@ -242,7 +281,7 @@ function AccountFinder({ onPick, optional }: { onPick: (a: { id: string; name: s
   }, [q]);
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="nt-acct">Account{optional ? ' (optional)' : ''}</Label>
+      <Label htmlFor="nt-acct">Account</Label>
       <Input id="nt-acct" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Account name or number" autoComplete="off" />
       {error ? <Notice tone="alert">{error}</Notice> : null}
       {hits.length ? (

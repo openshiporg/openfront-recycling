@@ -4,6 +4,7 @@ import { CommandError, cleanKey, compareAndSet, lockRow, refuse, requireYard, ru
 import { postMovement } from '../lib/inventory'
 import { maybeCloseOrder, maybeFulfilOrder } from '../lib/sales'
 import { businessSettings } from '../lib/domain'
+import { startOfLocalDay } from './staff-boards'
 import { dec, roundCents, unitFactor } from '../../recycling/ticketMath'
 
 /**
@@ -57,7 +58,12 @@ export async function draftListingTx(ctx: CommandCtx, input: { yardId: string; m
   if (minimum && (minimum.isNegative() || minimum.gt(estimated))) refuse('The minimum cannot be more than the estimated weight.')
   const terms = input.terms || 'fob_yard'
   if (!['fob_yard', 'delivered'].includes(terms)) refuse('Choose FOB yard or delivered.')
-  const closesAt = input.closesAt ? new Date(input.closesAt) : null
+  // A plain day (2026-12-20) means the listing stays open through that day at the yard.
+  let closesAt = input.closesAt ? new Date(input.closesAt) : null
+  if (closesAt && !Number.isNaN(closesAt.getTime()) && /^\d{4}-\d{2}-\d{2}$/.test(String(input.closesAt))) {
+    const zone = yard.timezone || 'America/New_York'
+    closesAt = new Date(startOfLocalDay(new Date(closesAt.getTime() + 38 * 3_600_000), zone).getTime() - 1000)
+  }
   if (closesAt && (Number.isNaN(closesAt.getTime()) || closesAt <= ctx.now)) refuse('The closing date must be in the future.')
   const unitIds = Array.from(new Set(input.unitIds || []))
   if (unitIds.length) {

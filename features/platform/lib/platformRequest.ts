@@ -7,7 +7,8 @@ import { getGraphQLEndpoint } from '@/features/dashboard/lib/getBaseUrl';
  * messages the commands write for staff (COMMAND_REFUSED, FORBIDDEN, NOT_FOUND) and Keystone's own
  * validation and access messages, so a refused action says why. Anything else stays generic.
  */
-export type PlatformResult<T> = { ok: true; data: T } | { ok: false; error: string };
+/** `refused` means the server definitely did not do it (a refusal or validation message), so a retry with other values is safe. */
+export type PlatformResult<T> = { ok: true; data: T } | { ok: false; error: string; refused?: boolean };
 
 export const GENERIC_ERROR = 'This couldn’t be done. Check the fields and try again.';
 
@@ -40,7 +41,8 @@ export async function platformRequest<T>(query: string, variables: Record<string
     const client = new GraphQLClient(await getGraphQLEndpoint(), { headers: (await getAuthHeaders()) || {}, redirect: 'error' });
     return { ok: true, data: await client.request<T>(query, variables) };
   } catch (error) {
-    return { ok: false, error: readable(error) };
+    const message = readable(error);
+    return { ok: false, error: message, refused: message !== GENERIC_ERROR };
   }
 }
 

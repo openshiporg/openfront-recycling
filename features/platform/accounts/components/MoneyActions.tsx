@@ -19,7 +19,7 @@ export function MoneyActions({ accountId, netDays }: { accountId: string; netDay
   const [done, setDone] = useState<string | null>(null);
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); setDone(null); settle.run(() => buildSettlementAction({ accountId, periodStart: start, periodEnd: end }), () => setDone('Settlement built as a draft. Approve it under Finance.')); }}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); setDone(null); settle.run(() => buildSettlementAction({ accountId, periodStart: start, periodEnd: end }), () => setDone('Settlement built as a draft. Approve it on the Finance screen.')); }}>
         <h3 className="text-sm font-medium">Build a settlement</h3>
         <p className="text-xs text-muted-foreground">Gathers completed on-account tickets and open charges in the period into one statement.</p>
         <div className="flex flex-wrap gap-2">

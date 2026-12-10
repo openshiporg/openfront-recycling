@@ -143,6 +143,350 @@ var init_access = __esm({
   }
 });
 
+// features/keystone/models/trackingFields.ts
+var import_fields, trackingFields;
+var init_trackingFields = __esm({
+  "features/keystone/models/trackingFields.ts"() {
+    "use strict";
+    import_fields = require("@keystone-6/core/fields");
+    trackingFields = {
+      createdAt: (0, import_fields.timestamp)({
+        access: { read: () => true, create: () => false, update: () => false },
+        validation: { isRequired: true },
+        defaultValue: { kind: "now" },
+        ui: {
+          createView: { fieldMode: "hidden" },
+          itemView: { fieldMode: "read" }
+        }
+      }),
+      updatedAt: (0, import_fields.timestamp)({
+        access: { read: () => true, create: () => false, update: () => false },
+        db: { updatedAt: true },
+        validation: { isRequired: true },
+        defaultValue: { kind: "now" },
+        ui: {
+          createView: { fieldMode: "hidden" },
+          itemView: { fieldMode: "read" }
+        }
+      })
+    };
+  }
+});
+
+// features/keystone/models/shared.ts
+function status(values, defaultValue) {
+  return (0, import_fields3.select)({
+    type: "string",
+    options: opts(...values),
+    defaultValue,
+    validation: { isRequired: true },
+    isIndexed: true,
+    ...commandOnlyField
+  });
+}
+function choice(values, defaultValue, extra = {}) {
+  return (0, import_fields3.select)({
+    type: "string",
+    options: opts(...values),
+    ...defaultValue ? { defaultValue } : {},
+    ...defaultValue ? { validation: { isRequired: true } } : {},
+    ...extra
+  });
+}
+var import_fields3, commandOnlyFieldText, staffRead, opts, weight, unitPrice, commandCents, commandJson, commandWeight, addressFields;
+var init_shared = __esm({
+  "features/keystone/models/shared.ts"() {
+    "use strict";
+    import_fields3 = require("@keystone-6/core/fields");
+    init_access();
+    commandOnlyFieldText = commandOnlyField;
+    staffRead = { access: { read: ({ session }) => isStaff(session) } };
+    opts = (...values) => values.map((value) => ({ value, label: value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) }));
+    weight = (extra = {}) => (0, import_fields3.decimal)({ precision: 14, scale: 2, ...extra });
+    unitPrice = (extra = {}) => (0, import_fields3.decimal)({ precision: 14, scale: 5, ...extra });
+    commandCents = () => (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyField });
+    commandJson = (extra = {}) => (0, import_fields3.json)({ ...commandOnlyField, ...extra });
+    commandWeight = () => (0, import_fields3.decimal)({ precision: 14, scale: 2, defaultValue: "0", validation: { isRequired: true }, ...commandOnlyField });
+    addressFields = () => ({
+      addressLine1: (0, import_fields3.text)(),
+      addressLine2: (0, import_fields3.text)(),
+      city: (0, import_fields3.text)(),
+      region: (0, import_fields3.text)(),
+      postalCode: (0, import_fields3.text)(),
+      country: (0, import_fields3.text)({ defaultValue: "US" })
+    });
+  }
+});
+
+// features/keystone/models/catalog.ts
+var import_core3, UNITS, publicOrStaff, MaterialCategory, Material, PriceList, PriceEntry;
+var init_catalog = __esm({
+  "features/keystone/models/catalog.ts"() {
+    "use strict";
+    import_core3 = require("@keystone-6/core");
+    init_access();
+    init_trackingFields();
+    init_shared();
+    UNITS = ["lb", "cwt", "net_ton", "gross_ton", "kg", "metric_tonne", "each"];
+    publicOrStaff = (field) => ({ session }) => isStaff(session) ? true : { [field]: { equals: true } };
+    MaterialCategory = (0, import_core3.list)({
+      access: {
+        operation: { query: allowAll, create: permissions.canManageMaterials, update: permissions.canManageMaterials, delete: permissions.canManageMaterials }
+      },
+      fields: {
+        name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+        slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+        kind: choice(["ferrous", "non_ferrous", "electronics", "paper", "plastic", "glass", "other"], "non_ferrous"),
+        sortOrder: (0, import_fields3.integer)({ defaultValue: 0 }),
+        image: (0, import_fields3.image)({ storage: "my_images" }),
+        materials: (0, import_fields3.relationship)({ ref: "Material.category", many: true }),
+        ...trackingFields
+      }
+    });
+    Material = (0, import_core3.list)({
+      access: {
+        operation: { query: allowAll, create: permissions.canManageMaterials, update: permissions.canManageMaterials, delete: permissions.canManageMaterials },
+        filter: { query: publicOrStaff("isPublic") }
+      },
+      ui: { listView: { initialColumns: ["name", "code", "category", "defaultUnit", "direction", "isPublic"] } },
+      fields: {
+        name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+        slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+        code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+        category: (0, import_fields3.relationship)({ ref: "MaterialCategory.materials" }),
+        specName: (0, import_fields3.text)(),
+        description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+        preparationTips: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+        image: (0, import_fields3.image)({ storage: "my_images" }),
+        images: (0, import_fields3.json)(),
+        defaultUnit: choice([...UNITS], "lb"),
+        direction: choice(["pay_seller", "charge_customer"], "pay_seller"),
+        isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
+        isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+        acceptsFromPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
+        sortOrder: (0, import_fields3.integer)({ defaultValue: 0 }),
+        minimumWeight: weight(),
+        standardContainerTare: weight(),
+        ...trackingFields
+      }
+    });
+    PriceList = (0, import_core3.list)({
+      access: {
+        operation: { query: permissions.canAccessDashboard, create: permissions.canManagePricing, update: permissions.canManagePricing, delete: denyAll }
+      },
+      fields: {
+        name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+        kind: choice(["board", "tier", "contract", "sell"], "board"),
+        yard: (0, import_fields3.relationship)({ ref: "Yard" }),
+        isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+        accounts: (0, import_fields3.relationship)({ ref: "Account.priceList", many: true }),
+        entries: (0, import_fields3.relationship)({ ref: "PriceEntry.priceList", many: true, ui: { itemView: { fieldMode: "read" } } }),
+        ...trackingFields
+      }
+    });
+    PriceEntry = (0, import_core3.list)({
+      access: appendOnlyList({ read: permissions.canAccessDashboard }),
+      fields: {
+        priceList: (0, import_fields3.relationship)({ ref: "PriceList.entries", ...commandOnlyFieldText }),
+        material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+        unit: choice([...UNITS], "lb", commandOnlyFieldText),
+        unitPrice: unitPrice({ validation: { isRequired: true }, defaultValue: "0", ...commandOnlyFieldText }),
+        unitPriceHigh: unitPrice(commandOnlyFieldText),
+        isPublic: (0, import_fields3.checkbox)({ defaultValue: true, ...commandOnlyFieldText }),
+        effectiveFrom: (0, import_fields3.timestamp)({ validation: { isRequired: true }, defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+        effectiveTo: (0, import_fields3.timestamp)(commandOnlyFieldText),
+        publishedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        ...trackingFields
+      }
+    });
+  }
+});
+
+// features/keystone/models/tickets.ts
+function formatTicketNumber(yardCode, direction, number) {
+  return `${yardCode}-${direction === "outbound" ? "O" : "I"}-${String(number ?? 0).padStart(6, "0")}`;
+}
+var import_core5, import_fields4, ticketStaff, Visit, ScaleTicket, TicketLine, WeighEvent, TicketAttachment;
+var init_tickets = __esm({
+  "features/keystone/models/tickets.ts"() {
+    "use strict";
+    import_core5 = require("@keystone-6/core");
+    import_fields4 = require("@keystone-6/core/fields");
+    init_access();
+    init_trackingFields();
+    init_catalog();
+    init_shared();
+    ticketStaff = anyOf("canManageTickets", "canGradeTickets");
+    Visit = (0, import_core5.list)({
+      access: staffList({ read: anyOf("canManageTickets", "canManageSellers"), create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
+      ui: { labelField: "code" },
+      fields: {
+        seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
+        yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+        plannedDate: (0, import_fields3.timestamp)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+        vehicle: (0, import_fields3.relationship)({ ref: "Vehicle", ...commandOnlyFieldText }),
+        expectedItems: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+        donatePercent: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
+        nonprofit: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+        campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
+        code: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+        status: status(["booked", "arrived", "cancelled", "expired"], "booked"),
+        ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.visit", ...commandOnlyFieldText }),
+        ...trackingFields
+      }
+    });
+    ScaleTicket = (0, import_core5.list)({
+      access: staffList({
+        read: permissions.canAccessDashboard,
+        create: denyAll,
+        update: ticketStaff,
+        // notes only; every other field is command-owned
+        delete: denyAll,
+        yard: "yard"
+      }),
+      ui: {
+        labelField: "lookupCode",
+        listView: { initialColumns: ["displayNumber", "yard", "direction", "status", "seller", "account", "totalCents", "completedAt"] }
+      },
+      fields: {
+        yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+        direction: choice(["inbound", "outbound"], "inbound", commandOnlyFieldText),
+        number: (0, import_fields3.integer)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+        displayNumber: (0, import_fields4.virtual)({
+          field: import_core5.graphql.field({
+            type: import_core5.graphql.String,
+            async resolve(item, _args, context) {
+              const yard = item.yardId ? await context.sudo().db.Yard.findOne({ where: { id: item.yardId } }) : null;
+              return formatTicketNumber(String(yard?.code || "YARD"), item.direction, item.number);
+            }
+          })
+        }),
+        status: status(["open", "completed", "settled", "voided"], "open"),
+        seller: (0, import_fields3.relationship)({ ref: "Seller.tickets", ...commandOnlyFieldText }),
+        account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+        site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
+        vehicle: (0, import_fields3.relationship)({ ref: "Vehicle", ...commandOnlyFieldText }),
+        vehiclePlate: (0, import_fields3.text)({ ...commandOnlyFieldText, isIndexed: true }),
+        vehiclePlateRegion: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        vehicleDescription: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        visit: (0, import_fields3.relationship)({ ref: "Visit.ticket", ...commandOnlyFieldText }),
+        job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
+        container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
+        shipment: (0, import_fields3.relationship)({ ref: "Shipment.ticket", ...commandOnlyFieldText }),
+        adjusts: (0, import_fields3.relationship)({ ref: "ScaleTicket.adjustments", ...commandOnlyFieldText }),
+        adjustments: (0, import_fields3.relationship)({ ref: "ScaleTicket.adjusts", many: true, ...commandOnlyFieldText }),
+        isAdjustment: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+        paymentMode: choice(["pay_now", "on_account", "donation_only", "customer_pays"], "pay_now", commandOnlyFieldText),
+        lines: (0, import_fields3.relationship)({ ref: "TicketLine.ticket", many: true, ...commandOnlyFieldText }),
+        weighEvents: (0, import_fields3.relationship)({ ref: "WeighEvent.ticket", many: true, ...commandOnlyFieldText }),
+        attachments: (0, import_fields3.relationship)({ ref: "TicketAttachment.ticket", many: true, ...commandOnlyFieldText }),
+        fees: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+        materialTotalCents: commandCents(),
+        feeTotalCents: commandCents(),
+        taxCents: commandCents(),
+        totalCents: commandCents(),
+        collectedCents: commandCents(),
+        donatePercent: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
+        nonprofit: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+        campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
+        complianceSnapshot: commandJson(),
+        overrideReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        overrideBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        lookupCode: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+        certificateRequested: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+        openedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        completedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        completedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+        settledAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+        voidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        voidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+        voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        payouts: (0, import_fields3.relationship)({ ref: "Payout.ticket", many: true, ...commandOnlyFieldText }),
+        holdTags: (0, import_fields3.relationship)({ ref: "HoldTag.ticket", many: true, ...commandOnlyFieldText }),
+        settlement: (0, import_fields3.relationship)({ ref: "Settlement.tickets", ...commandOnlyFieldText }),
+        notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+        ...trackingFields
+      }
+    });
+    TicketLine = (0, import_core5.list)({
+      access: staffList({ create: denyAll, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
+      ui: { labelField: "materialName" },
+      fields: {
+        ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.lines", ...commandOnlyFieldText }),
+        sortOrder: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
+        material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+        materialName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        direction: choice(["pay_seller", "charge_customer"], "pay_seller", commandOnlyFieldText),
+        grossWeight: commandWeight(),
+        tareWeight: commandWeight(),
+        netWeight: commandWeight(),
+        deductionWeight: weight({ ...commandOnlyFieldText }),
+        deductionPercent: weight({ ...commandOnlyFieldText }),
+        deductionReason: choice(["dirt", "moisture", "plastic", "attachments", "oil", "other"], void 0, commandOnlyFieldText),
+        payWeight: commandWeight(),
+        quantity: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+        unit: choice([...UNITS], "lb", commandOnlyFieldText),
+        unitPrice: unitPrice({ ...commandOnlyFieldText }),
+        priceSource: choice(["contract", "price_list", "board", "override"], void 0, commandOnlyFieldText),
+        priceEntry: (0, import_fields3.relationship)({ ref: "PriceEntry", ...commandOnlyFieldText }),
+        overrideBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        overrideReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+        amountCents: commandCents(),
+        restriction: (0, import_fields3.relationship)({ ref: "MaterialRestriction", ...commandOnlyFieldText }),
+        documents: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+        payout: (0, import_fields3.relationship)({ ref: "Payout.lines", ...commandOnlyFieldText }),
+        inventoryUnit: (0, import_fields3.relationship)({ ref: "InventoryUnit", ...commandOnlyFieldText }),
+        ...trackingFields
+      }
+    });
+    WeighEvent = (0, import_core5.list)({
+      access: appendOnlyList({ yard: "ticket.yard" }),
+      fields: {
+        ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.weighEvents", ...commandOnlyFieldText }),
+        line: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
+        scale: (0, import_fields3.relationship)({ ref: "Scale", ...commandOnlyFieldText }),
+        kind: choice(["gross", "tare", "sequential"], "gross", commandOnlyFieldText),
+        weight: commandWeight(),
+        captureMethod: choice(["scale", "manual"], "manual", commandOnlyFieldText),
+        capturedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        capturedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+        photo: (0, import_fields3.image)({ storage: "private_images", ...commandOnlyFieldText }),
+        ...trackingFields
+      }
+    });
+    TicketAttachment = (0, import_core5.list)({
+      access: {
+        ...staffList({ create: ticketStaff, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
+        item: {
+          create: async ({ inputData, context }) => {
+            const ticketId = inputData?.ticket?.connect?.id;
+            if (!ticketId) return false;
+            const ticket = await context.sudo().db.ScaleTicket.findOne({ where: { id: ticketId } });
+            return ticket?.status === "open";
+          }
+        }
+      },
+      fields: {
+        ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.attachments" }),
+        line: (0, import_fields3.relationship)({ ref: "TicketLine" }),
+        kind: choice(["seller_photo", "material_photo", "vehicle_photo", "signature", "thumbprint", "ownership_document", "bol", "other"], "material_photo"),
+        image: (0, import_fields3.image)({ storage: "private_images" }),
+        file: (0, import_fields3.file)({ storage: "private_files" }),
+        signedName: (0, import_fields3.text)(),
+        capturedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+        capturedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+        ...trackingFields
+      },
+      hooks: {
+        resolveInput: ({ resolvedData, context, operation }) => {
+          if (operation === "create" && context.session?.itemId) resolvedData.capturedBy = { connect: { id: context.session.itemId } };
+          return resolvedData;
+        }
+      }
+    });
+  }
+});
+
 // features/keystone/lib/command.ts
 function refuse(message, extra = {}) {
   throw new CommandError(message, "COMMAND_REFUSED", extra);
@@ -453,8 +797,8 @@ async function doNotBuyMatch(tx, input, now = /* @__PURE__ */ new Date()) {
   if (input.sellerId) or.push({ sellerId: input.sellerId });
   const name = normalizeName(input.firstName, input.lastName);
   if (name && input.dateOfBirth) {
-    const day = new Date(input.dateOfBirth);
-    const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
+    const day2 = new Date(input.dateOfBirth);
+    const start = new Date(Date.UTC(day2.getUTCFullYear(), day2.getUTCMonth(), day2.getUTCDate()));
     or.push({ nameNormalized: name, dateOfBirth: { gte: start, lt: new Date(start.getTime() + 864e5) } });
   }
   for (const id of (input.idNumbers || []).map(normalizeId).filter(Boolean)) or.push({ idNumberNormalized: id });
@@ -541,6 +885,45 @@ var init_domain = __esm({
   }
 });
 
+// features/keystone/lib/pricing.ts
+async function currentEntry(tx, priceListId, materialId, at) {
+  if (!priceListId) return null;
+  return tx.priceEntry.findFirst({
+    where: {
+      priceListId,
+      materialId,
+      effectiveFrom: { lte: at },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: at } }]
+    },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
+  });
+}
+async function resolvePrice(tx, input) {
+  const at = input.at || /* @__PURE__ */ new Date();
+  const candidates = [];
+  if (input.accountId) {
+    const account = await tx.account.findUnique({ where: { id: input.accountId }, include: { priceList: true } });
+    if (account?.priceList?.isActive) candidates.push({ listId: account.priceList.id, source: account.priceList.kind === "contract" ? "contract" : "price_list" });
+  }
+  if (input.sellerId) {
+    const seller = await tx.seller.findUnique({ where: { id: input.sellerId }, include: { priceList: true } });
+    if (seller?.priceList?.isActive) candidates.push({ listId: seller.priceList.id, source: seller.priceList.kind === "contract" ? "contract" : "price_list" });
+  }
+  const yard = await tx.yard.findUnique({ where: { id: input.yardId } });
+  candidates.push({ listId: yard?.boardPriceListId || null, source: "board" });
+  candidates.sort((a, b) => (a.source === "contract" ? 0 : a.source === "price_list" ? 1 : 2) - (b.source === "contract" ? 0 : b.source === "price_list" ? 1 : 2));
+  for (const candidate of candidates) {
+    const entry = await currentEntry(tx, candidate.listId, input.materialId, at);
+    if (entry) return { unitPrice: String(entry.unitPrice), unit: entry.unit, source: candidate.source, priceEntryId: entry.id };
+  }
+  return null;
+}
+var init_pricing = __esm({
+  "features/keystone/lib/pricing.ts"() {
+    "use strict";
+  }
+});
+
 // features/recycling/ticketMath.ts
 function unitFactor(unit, base = "lb") {
   const factor = (base === "kg" ? KG_FACTORS : LB_FACTORS)[unit];
@@ -623,6 +1006,122 @@ var init_ticketMath = __esm({
     KG_FACTORS = { kg: 1, metric_tonne: 1e3, each: 1 };
     TicketMathError = class extends Error {
     };
+  }
+});
+
+// features/recycling/compliance.ts
+function ageOn(dob, now) {
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const m = now.getUTCMonth() - dob.getUTCMonth();
+  if (m < 0 || m === 0 && now.getUTCDate() < dob.getUTCDate()) age -= 1;
+  return age;
+}
+function restrictionsForLine(line, restrictions) {
+  return restrictions.filter((r) => r.materialId && r.materialId === line.materialId || !r.materialId && r.categoryId && r.categoryId === line.categoryId);
+}
+function screenSeller(input) {
+  const now = input.now || /* @__PURE__ */ new Date();
+  const out = [];
+  const { seller, identity, profile } = input;
+  if (input.isCommercial) return out;
+  if (!seller) {
+    out.push({ code: "seller_required", message: "A seller is needed for a retail ticket.", overridable: false });
+    return out;
+  }
+  if (seller.status === "do_not_buy") out.push({ code: "do_not_buy", message: "This seller is on the do-not-buy list. The yard cannot buy from them.", overridable: false });
+  if (seller.doNotBuyMatch) out.push({ code: "do_not_buy_list", message: "This seller matches an entry on the do-not-buy list.", overridable: false });
+  if (profile.minimumSellerAge > 0) {
+    if (!seller.dateOfBirth) out.push({ code: "date_of_birth", message: "Date of birth is needed to check the minimum age.", overridable: true });
+    else if (ageOn(new Date(seller.dateOfBirth), now) < profile.minimumSellerAge) out.push({ code: "minimum_age", message: `The seller must be at least ${profile.minimumSellerAge}.`, overridable: false });
+  }
+  if (profile.requireGovernmentId) {
+    if (!identity) out.push({ code: "government_id", message: "A government ID must be on file.", overridable: true });
+    else if (identity.expiresOn && new Date(identity.expiresOn).getTime() < now.getTime()) out.push({ code: "id_expired", message: "The ID on file has expired.", overridable: true });
+  }
+  return out;
+}
+function validateTicketCompliance(ticket, profile, restrictions) {
+  const out = [];
+  const now = ticket.now || /* @__PURE__ */ new Date();
+  if (!ticket.lines.length) out.push({ code: "no_lines", message: "Add at least one line.", overridable: false });
+  for (const line of ticket.lines) {
+    if (!line.materialId) out.push({ code: "line_material", message: "Every line needs a material.", lineId: line.id, overridable: false });
+    if (!line.hasPrice) out.push({ code: "line_price", message: `${line.materialName || "A line"} has no price.`, lineId: line.id, overridable: false });
+  }
+  if (ticket.direction !== "inbound" || ticket.isAdjustment) return out;
+  if (!ticket.isCommercial) {
+    out.push(...screenSeller({ seller: ticket.seller, identity: ticket.identity, profile, isCommercial: false, now }));
+    if (profile.requireIdPhoto && ticket.identity && !ticket.identity.hasFrontImage) out.push({ code: "id_photo", message: "A photo of the ID is needed.", overridable: true });
+    const kinds = new Set(ticket.attachments.map((a) => a.kind));
+    if (profile.requireSellerPhoto && !kinds.has("seller_photo")) out.push({ code: "seller_photo", message: "Take a photo of the seller.", overridable: true });
+    if (profile.requireMaterialPhoto && !kinds.has("material_photo")) out.push({ code: "material_photo", message: "Take a photo of the material.", overridable: true });
+    if (profile.requireVehiclePlate && !String(ticket.vehiclePlate || "").trim()) out.push({ code: "vehicle_plate", message: "Record the vehicle plate.", overridable: true });
+    if (profile.requireSignature && !kinds.has("signature")) out.push({ code: "signature", message: "The seller must sign the ownership statement.", overridable: true });
+    if (profile.requireThumbprint && !kinds.has("thumbprint") && !ticket.identity?.hasThumbprint) out.push({ code: "thumbprint", message: "A thumbprint image is needed.", overridable: true });
+  }
+  for (const line of ticket.lines) {
+    for (const r of restrictionsForLine(line, restrictions)) {
+      if (r.kind === "prohibited") out.push({ code: "prohibited", message: `${r.label}: the yard does not buy this material.`, lineId: line.id, overridable: false });
+      if (r.kind === "commercial_only" && !ticket.isCommercial) out.push({ code: "commercial_only", message: `${r.label}: only bought from commercial accounts.`, lineId: line.id, overridable: false });
+      const needed = (r.requiredDocuments || []).filter(Boolean);
+      if (r.kind === "proof_of_ownership" && !needed.length) needed.push("proof_of_ownership");
+      const have = /* @__PURE__ */ new Set([...line.documents || [], ...ticket.attachments.filter((a) => a.kind === "ownership_document" && (!a.lineId || a.lineId === line.id)).map(() => "proof_of_ownership")]);
+      for (const doc of needed) {
+        if (!have.has(doc) && !(doc !== "proof_of_ownership" && (line.documents || []).includes(doc))) {
+          out.push({ code: `document_${doc}`, message: `${r.label}: ${doc.replace(/_/g, " ")} is needed.`, lineId: line.id, overridable: false });
+        }
+      }
+    }
+  }
+  return out;
+}
+function blockingItems(items, override) {
+  if (override?.reason && override.reason.trim().length >= 3) return items.filter((i) => !i.overridable);
+  return items;
+}
+function splitPayouts(input) {
+  const base = input.yardMethods.length ? input.yardMethods : ["cash", "check", "transfer"];
+  const groups = /* @__PURE__ */ new Map();
+  const defaultHold = Number(input.profile.defaultPaymentHoldDays || 0);
+  let adjust = Number(input.extraCents || 0);
+  for (const line of input.lines) {
+    if (line.signedAmountCents <= 0) {
+      adjust += line.signedAmountCents;
+      continue;
+    }
+    let methods = [...base];
+    let holdDays = defaultHold;
+    let mailCheckOnly = false;
+    for (const r of restrictionsForLine(line, input.restrictions)) {
+      if (r.forbidCash) methods = methods.filter((m) => m !== "cash");
+      if (r.allowedMethods?.length) methods = methods.filter((m) => r.allowedMethods.includes(m));
+      if (r.mailCheckOnly) {
+        mailCheckOnly = true;
+        methods = methods.filter((m) => m === "check" || m === "transfer");
+      }
+      holdDays = Math.max(holdDays, Number(r.paymentHoldDays || 0));
+    }
+    methods.sort();
+    const releaseAt = holdDays > 0 ? new Date(input.completedAt.getTime() + holdDays * 864e5) : null;
+    const key = `${methods.join(",")}|${releaseAt ? releaseAt.toISOString() : "now"}|${mailCheckOnly}`;
+    const group = groups.get(key) || { lineIds: [], amountCents: 0, allowedMethods: methods, releaseAt, mailCheckOnly };
+    group.lineIds.push(line.id);
+    group.amountCents += line.signedAmountCents;
+    groups.set(key, group);
+  }
+  const list12 = [...groups.values()].sort((a, b) => (a.releaseAt?.getTime() || 0) - (b.releaseAt?.getTime() || 0) || b.allowedMethods.length - a.allowedMethods.length);
+  for (const group of list12) {
+    if (adjust >= 0) break;
+    const take = Math.min(group.amountCents, -adjust);
+    group.amountCents -= take;
+    adjust += take;
+  }
+  if (adjust > 0 && list12.length) list12[0].amountCents += adjust;
+  return list12.filter((g) => g.amountCents > 0);
+}
+var init_compliance = __esm({
+  "features/recycling/compliance.ts"() {
+    "use strict";
   }
 });
 
@@ -744,2992 +1243,7 @@ var init_sales = __esm({
   }
 });
 
-// features/integrations/payment/manual.ts
-var manual_exports = {};
-__export(manual_exports, {
-  capturePaymentFunction: () => capturePaymentFunction,
-  createPaymentFunction: () => createPaymentFunction,
-  generatePaymentLinkFunction: () => generatePaymentLinkFunction,
-  getPaymentStatusFunction: () => getPaymentStatusFunction,
-  handleWebhookFunction: () => handleWebhookFunction,
-  refundPaymentFunction: () => refundPaymentFunction
-});
-function asNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-function asString(value, fallback = "") {
-  return typeof value === "string" && value.length > 0 ? value : fallback;
-}
-async function handleWebhookFunction() {
-  throw new Error("Pay-in-person payments do not accept webhooks.");
-}
-async function createPaymentFunction({ amount, currency }) {
-  return {
-    status: "pending",
-    data: {
-      status: "pending",
-      amount: asNumber(amount),
-      currency: asString(currency, "usd").toLowerCase(),
-      provider: "manual",
-      settlement: "offline"
-    }
-  };
-}
-async function capturePaymentFunction() {
-  throw new Error("Pay-in-person payments are not captured by a processor. Record the payment at checkout.");
-}
-async function refundPaymentFunction() {
-  throw new Error("Pay-in-person payments are not refunded by a processor. Record a cash refund from the checkout receipt.");
-}
-async function getPaymentStatusFunction() {
-  throw new Error("Pay-in-person payments have no processor status to check.");
-}
-async function generatePaymentLinkFunction() {
-  return null;
-}
-var init_manual = __esm({
-  "features/integrations/payment/manual.ts"() {
-    "use strict";
-  }
-});
-
-// features/integrations/payment/stripe.ts
-var stripe_exports = {};
-__export(stripe_exports, {
-  capturePaymentFunction: () => capturePaymentFunction2,
-  createPaymentFunction: () => createPaymentFunction2,
-  generatePaymentLinkFunction: () => generatePaymentLinkFunction2,
-  getPaymentStatusFunction: () => getPaymentStatusFunction2,
-  handleWebhookFunction: () => handleWebhookFunction2,
-  refundPaymentFunction: () => refundPaymentFunction2,
-  stripeConfigured: () => stripeConfigured,
-  verifyStripeSignature: () => verifyStripeSignature
-});
-function stripeConfigured() {
-  return Boolean(process.env.STRIPE_SECRET_KEY);
-}
-function secretKey() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Card payments are not set up yet. Add the Stripe secret key in Settings \u2192 Payments, or take payment in person.");
-  return key;
-}
-function form(values) {
-  const body = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) if (value !== void 0 && value !== "") body.append(key, String(value));
-  return body;
-}
-async function stripe(path2, init = {}) {
-  const response = await fetch(`${API}${path2}`, {
-    method: init.method || "GET",
-    headers: {
-      Authorization: `Bearer ${secretKey()}`,
-      ...init.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
-      ...init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}
-    },
-    body: init.body,
-    redirect: "error"
-  });
-  const json4 = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(json4.error?.message || `Stripe request failed (${response.status}).`);
-  return json4;
-}
-function sessionStatus(session) {
-  if (session.payment_status === "paid" || session.payment_status === "no_payment_required") return "captured";
-  if (session.status === "expired") return "expired";
-  return "pending";
-}
-function asString2(value) {
-  return typeof value === "string" ? value : "";
-}
-async function createPaymentFunction2({ amount, currency, successUrl, cancelUrl, description, idempotencyKey, metadata, customerEmail }) {
-  const cents = Math.round(Number(amount));
-  if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error("Payment amount must be greater than zero.");
-  const meta = metadata && typeof metadata === "object" ? metadata : {};
-  const session = await stripe("/checkout/sessions", {
-    method: "POST",
-    idempotencyKey: asString2(idempotencyKey) || void 0,
-    body: form({
-      mode: "payment",
-      success_url: asString2(successUrl),
-      cancel_url: asString2(cancelUrl),
-      .../^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(asString2(customerEmail)) ? { customer_email: asString2(customerEmail) } : {},
-      "line_items[0][quantity]": 1,
-      "line_items[0][price_data][currency]": asString2(currency || "usd").toLowerCase(),
-      "line_items[0][price_data][unit_amount]": cents,
-      "line_items[0][price_data][product_data][name]": asString2(description) || "Payment",
-      ...Object.fromEntries(Object.entries(meta).map(([key, value]) => [`metadata[${key}]`, asString2(value)])),
-      ...Object.fromEntries(Object.entries(meta).map(([key, value]) => [`payment_intent_data[metadata][${key}]`, asString2(value)]))
-    })
-  });
-  return { status: sessionStatus(session), id: session.id, url: session.url, data: { id: session.id, url: session.url, status: session.status, amount: session.amount_total, provider: "stripe" } };
-}
-async function getPaymentStatusFunction2({ paymentId }) {
-  const session = await stripe(`/checkout/sessions/${encodeURIComponent(asString2(paymentId))}?expand[]=payment_intent.latest_charge`);
-  const intent = session.payment_intent && typeof session.payment_intent === "object" ? session.payment_intent : null;
-  const charge = intent && intent.latest_charge && typeof intent.latest_charge === "object" ? intent.latest_charge : null;
-  const refundedAmount = charge ? charge.amount_refunded : 0;
-  let status2 = sessionStatus(session);
-  if (status2 === "captured" && refundedAmount > 0) status2 = refundedAmount >= (session.amount_total || 0) ? "refunded" : "partially_refunded";
-  return {
-    status: status2,
-    amount: session.amount_total,
-    currency: session.currency,
-    refundedAmount,
-    data: { id: session.id, status: session.status, paymentStatus: session.payment_status, paymentIntent: intent?.id || session.payment_intent, amount: session.amount_total }
-  };
-}
-async function capturePaymentFunction2(args) {
-  return getPaymentStatusFunction2(args);
-}
-async function refundPaymentFunction2({ paymentId, amount, idempotencyKey }) {
-  const session = await stripe(`/checkout/sessions/${encodeURIComponent(asString2(paymentId))}`);
-  const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-  if (!intentId) throw new Error("This payment has nothing to refund.");
-  const refund = await stripe("/refunds", {
-    method: "POST",
-    idempotencyKey: asString2(idempotencyKey) || void 0,
-    body: form({ payment_intent: intentId, amount: amount == null ? void 0 : Math.round(Number(amount)) })
-  });
-  return { status: refund.status === "succeeded" ? "refunded" : refund.status, id: refund.id, amount: refund.amount, failureMessage: refund.failure_reason || "", data: refund };
-}
-function verifyStripeSignature(rawBody, header, secret2, toleranceSeconds = 300, now = Date.now()) {
-  if (!header || !secret2) return false;
-  const parts = Object.fromEntries(header.split(",").map((p) => p.trim().split("=")).filter((p) => p.length === 2).map(([k, v]) => [k, v]));
-  const timestamp4 = Number(parts.t);
-  if (!Number.isFinite(timestamp4) || Math.abs(now / 1e3 - timestamp4) > toleranceSeconds) return false;
-  const expected = (0, import_node_crypto6.createHmac)("sha256", secret2).update(`${parts.t}.${rawBody}`, "utf8").digest();
-  const signatures = header.split(",").map((p) => p.trim()).filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
-  return signatures.some((sig) => {
-    if (!/^[a-f0-9]{64}$/i.test(sig)) return false;
-    const received = Buffer.from(sig, "hex");
-    return received.length === expected.length && (0, import_node_crypto6.timingSafeEqual)(received, expected);
-  });
-}
-async function handleWebhookFunction2({ event, headers, rawBody }) {
-  const secret2 = process.env.STRIPE_WEBHOOK_SECRET || "";
-  const signature = asString2(headers?.["stripe-signature"]);
-  if (!verifyStripeSignature(asString2(rawBody), signature, secret2)) return { isValid: false };
-  const record = event || {};
-  const object = record.data?.object || {};
-  const checkoutSessionId = object.object === "checkout.session" ? object.id : "";
-  return { isValid: true, eventId: record.id, type: record.type, checkoutSessionId, paymentIntentId: object.object === "payment_intent" ? object.id : object.payment_intent || "", metadata: object.metadata || {} };
-}
-var import_node_crypto6, API, generatePaymentLinkFunction2;
-var init_stripe = __esm({
-  "features/integrations/payment/stripe.ts"() {
-    "use strict";
-    import_node_crypto6 = require("node:crypto");
-    API = "https://api.stripe.com/v1";
-    generatePaymentLinkFunction2 = createPaymentFunction2;
-  }
-});
-
-// features/integrations/payment/index.ts
-function isPaymentProviderAdapterCode(value) {
-  return Object.prototype.hasOwnProperty.call(paymentProviderAdapters, value);
-}
-function getPaymentProviderRegistration(code) {
-  const bare = code.replace(/^pp_/, "");
-  return isPaymentProviderAdapterCode(bare) ? paymentProviderAdapters[bare] : null;
-}
-async function paymentAdapter(code) {
-  const registration = getPaymentProviderRegistration(code);
-  if (!registration) throw new Error(`Payment adapter ${code} is not registered.`);
-  return { registration, adapter: await registration.load() };
-}
-var paymentProviderAdapters;
-var init_payment = __esm({
-  "features/integrations/payment/index.ts"() {
-    "use strict";
-    paymentProviderAdapters = {
-      manual: { load: () => Promise.resolve().then(() => (init_manual(), manual_exports)), settlement: "offline", webhook: null },
-      stripe: { load: () => Promise.resolve().then(() => (init_stripe(), stripe_exports)), settlement: "processor", webhook: { secretEnv: "STRIPE_WEBHOOK_SECRET", signatureHeader: "stripe-signature" } }
-    };
-  }
-});
-
-// features/keystone/lib/paymentWebhookSecurity.ts
-function paymentWebhookPayloadHash(rawBody) {
-  return (0, import_node_crypto7.createHash)("sha256").update(rawBody).digest("hex");
-}
-var import_node_crypto7;
-var init_paymentWebhookSecurity = __esm({
-  "features/keystone/lib/paymentWebhookSecurity.ts"() {
-    "use strict";
-    import_node_crypto7 = require("node:crypto");
-  }
-});
-
-// features/keystone/commands/money.ts
-var money_exports = {};
-__export(money_exports, {
-  activeCardProvider: () => activeCardProvider,
-  approveDrawerCloseTx: () => approveDrawerCloseTx,
-  approveSettlementTx: () => approveSettlementTx,
-  buildSettlementTx: () => buildSettlementTx,
-  cancelPayoutTx: () => cancelPayoutTx,
-  countDrawerTx: () => countDrawerTx,
-  createCardSessionTx: () => createCardSessionTx,
-  drawerExpectedCents: () => drawerExpectedCents,
-  finishRefund: () => finishRefund,
-  invoiceAccountChargesTx: () => invoiceAccountChargesTx,
-  moneyMutationDefs: () => moneyMutationDefs,
-  moneyQueryDefs: () => moneyQueryDefs,
-  moneyResolvers: () => moneyResolvers,
-  moneyTypeDefs: () => moneyTypeDefs,
-  moveDrawerCashTx: () => moveDrawerCashTx,
-  openDrawerSessionTx: () => openDrawerSessionTx,
-  payPayoutTx: () => payPayoutTx,
-  processPaymentWebhook: () => processPaymentWebhook,
-  publicBaseUrl: () => publicBaseUrl,
-  reconcileCardSession: () => reconcileCardSession,
-  recordInvoicePaymentTx: () => recordInvoicePaymentTx,
-  recountDrawerTx: () => recountDrawerTx,
-  reserveRefundTx: () => reserveRefundTx,
-  returnPayoutTx: () => returnPayoutTx,
-  runProviderRefund: () => runProviderRefund,
-  startProviderCheckout: () => startProviderCheckout,
-  voidInvoiceTx: () => voidInvoiceTx,
-  voidSettlementTx: () => voidSettlementTx
-});
-async function drawerExpectedCents(tx, sessionId) {
-  const events = await tx.cashDrawerEvent.findMany({ where: { sessionId }, select: { kind: true, amountCents: true } });
-  return events.reduce((sum, e) => sum + (e.kind === "payout" || e.kind === "drop" ? -e.amountCents : e.amountCents), 0);
-}
-async function lockOpenDrawerSession(ctx, sessionId, { mine = true } = {}) {
-  const row = await lockRow(ctx.tx, "CashDrawerSession", sessionId);
-  if (!row) refuse("Drawer session not found.");
-  if (row.status !== "open") refuse("This drawer session is not open.");
-  if (mine && row.cashier !== ctx.actorId && !hasFlag(ctx.session, "canManageCashDrawers")) refuse("This is another cashier\u2019s drawer.");
-  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: row.drawer } });
-  requireYard(ctx.session, drawer?.yardId);
-  return { row, drawer };
-}
-async function drawerEvent(ctx, sessionId, kind, amountCents, referenceKey, extra = {}) {
-  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) refuse("The amount must be above zero.");
-  await ctx.tx.cashDrawerEvent.create({ data: { sessionId, kind, amountCents, referenceKey, createdById: ctx.actorId, note: "", ...extra } });
-  const expected = await drawerExpectedCents(ctx.tx, sessionId);
-  await ctx.tx.cashDrawerSession.update({ where: { id: sessionId }, data: { expectedCents: expected } });
-  return expected;
-}
-async function openDrawerSessionTx(ctx, input) {
-  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: input.drawerId } });
-  if (!drawer || !drawer.isActive) refuse("Drawer not found.");
-  requireYard(ctx.session, drawer.yardId);
-  const float = Math.trunc(Number(input.openingFloatCents));
-  if (!Number.isSafeInteger(float) || float < 0) refuse("Count the opening float.");
-  if (await ctx.tx.cashDrawerSession.findFirst({ where: { drawerId: drawer.id, status: { in: ["open", "counting"] } } })) refuse("This drawer already has an open session.");
-  if (await ctx.tx.cashDrawerSession.findFirst({ where: { cashierId: ctx.actorId, status: { in: ["open", "counting"] } } })) refuse("You already have a drawer open.");
-  const session = await ctx.tx.cashDrawerSession.create({ data: { drawerId: drawer.id, cashierId: ctx.actorId, status: "open", openingFloatCents: float, expectedCents: float, openedAt: ctx.now } });
-  if (float > 0) await ctx.tx.cashDrawerEvent.create({ data: { sessionId: session.id, kind: "open", amountCents: float, referenceKey: `drawer:${session.id}:open`, createdById: ctx.actorId, note: "Opening float" } });
-  await ctx.audit({ eventType: "drawer.opened", aggregateType: "CashDrawerSession", aggregateId: session.id, yardId: drawer.yardId, after: { openingFloatCents: float } });
-  return session;
-}
-async function moveDrawerCashTx(ctx, input, key) {
-  if (input.kind !== "add" && input.kind !== "drop") refuse("Choose add or drop.");
-  const { row, drawer } = await lockOpenDrawerSession(ctx, input.sessionId);
-  const amount = Math.trunc(Number(input.amountCents));
-  if (input.kind === "drop" && amount > row.expectedCents) refuse("You cannot drop more cash than the drawer holds.");
-  const expected = await drawerEvent(ctx, row.id, input.kind, amount, `drawer:${row.id}:${input.kind}:${key}`, { note: input.note || "" });
-  await ctx.audit({ eventType: `drawer.${input.kind}`, aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer.yardId, after: { amountCents: amount, expectedCents: expected } });
-  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
-}
-async function countDrawerTx(ctx, input) {
-  const { row, drawer } = await lockOpenDrawerSession(ctx, input.sessionId);
-  const counted = Math.trunc(Number(input.countedCents));
-  if (!Number.isSafeInteger(counted) || counted < 0) refuse("Enter the counted cash.");
-  const expected = await drawerExpectedCents(ctx.tx, row.id);
-  const variance = counted - expected;
-  const closes = variance === 0;
-  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "open", { status: closes ? "closed" : "counting", countedCents: counted, varianceCents: variance, expectedCents: expected, ...closes ? { closedAt: ctx.now } : {} });
-  await ctx.audit({ eventType: closes ? "drawer.closed" : "drawer.counted", aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer.yardId, after: { countedCents: counted, expectedCents: expected, varianceCents: variance } });
-  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
-}
-async function approveDrawerCloseTx(ctx, input) {
-  const row = await lockRow(ctx.tx, "CashDrawerSession", input.sessionId);
-  if (!row) refuse("Drawer session not found.");
-  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: row.drawer } });
-  requireYard(ctx.session, drawer?.yardId);
-  if (row.status !== "counting") refuse("Only a counted drawer with a variance waits for approval.");
-  const note = String(input.note || "").trim();
-  if (note.length < 3) refuse("Write a note explaining the variance.");
-  if (row.cashier === ctx.actorId && !hasFlag(ctx.session, "canManageSettings")) refuse("Another manager must approve your own drawer variance.");
-  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "counting", { status: "closed", closedAt: ctx.now, approvedById: ctx.actorId, approvalNote: note });
-  await ctx.audit({ eventType: "drawer.variance_approved", aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer?.yardId, after: { varianceCents: row.varianceCents }, reason: note });
-  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
-}
-async function recountDrawerTx(ctx, input) {
-  const row = await lockRow(ctx.tx, "CashDrawerSession", input.sessionId);
-  if (!row || row.status !== "counting") refuse("Only a counted drawer can be recounted.");
-  if (row.cashier !== ctx.actorId && !hasFlag(ctx.session, "canManageCashDrawers")) refuse("This is another cashier\u2019s drawer.");
-  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "counting", { status: "open", countedCents: null, varianceCents: null });
-  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
-}
-async function cashPaidToday(tx, payout, now) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const where = { status: "paid", method: "cash", paidAt: { gte: start }, id: { not: payout.id } };
-  if (payout.sellerId) where.sellerId = payout.sellerId;
-  else if (payout.accountId) where.accountId = payout.accountId;
-  else return 0;
-  const agg = await tx.payout.aggregate({ where, _sum: { amountCents: true } });
-  return agg._sum.amountCents || 0;
-}
-async function payPayoutTx(ctx, input) {
-  const { tx, now } = ctx;
-  await refreshDuePayouts(tx, now, { payoutId: input.payoutId });
-  const payout = await lockRow(tx, "Payout", input.payoutId);
-  if (!payout) refuse("Payout not found.");
-  const ticket = payout.ticket ? await tx.scaleTicket.findUnique({ where: { id: payout.ticket } }) : null;
-  const yardId = ticket?.yardId || null;
-  if (yardId) requireYard(ctx.session, yardId);
-  if (payout.status === "paid") refuse("This payout is already paid.");
-  if (payout.status === "held") {
-    if (await hasPoliceHold(tx, payout.ticket)) refuse("A police hold is on this ticket. The payout cannot be paid.");
-    refuse(`This payout is held until ${new Date(payout.releaseAt).toISOString()}.`);
-  }
-  if (payout.status !== "ready") refuse(`This payout is ${payout.status}.`);
-  if (await hasPoliceHold(tx, payout.ticket)) refuse("A police hold is on this ticket. The payout cannot be paid.");
-  const allowed = Array.isArray(payout.allowedMethods) && payout.allowedMethods.length ? payout.allowedMethods : ["cash", "check", "transfer"];
-  if (!allowed.includes(input.method)) refuse(`This payout can be paid only by ${allowed.join(" or ")}.`);
-  const data = { status: "paid", method: input.method, paidById: ctx.actorId, paidAt: now };
-  let cashCents = payout.amountCents;
-  if (input.method === "cash") {
-    if (!input.drawerSessionId) refuse("Open your drawer to pay cash.");
-    const { row } = await lockOpenDrawerSession(ctx, input.drawerSessionId);
-    const { profile } = yardId ? await yardRules(tx, yardId) : { profile: {} };
-    if (profile.cashRounding === "nickel_up") cashCents = roundCashUpToNickel(payout.amountCents);
-    if (profile.cashLimitPerTicketCents && cashCents > profile.cashLimitPerTicketCents) refuse(`Cash over ${(profile.cashLimitPerTicketCents / 100).toFixed(2)} per ticket is not allowed here. Pay by check or transfer.`);
-    if (profile.cashLimitPerDayCents && await cashPaidToday(tx, payout, now) + cashCents > profile.cashLimitPerDayCents) refuse("This seller has reached today\u2019s cash limit. Pay by check or transfer.");
-    const expected = await drawerExpectedCents(tx, row.id);
-    if (cashCents > expected) refuse(`The drawer holds ${(expected / 100).toFixed(2)}; add cash from the safe or pay by check.`);
-    data.drawerSessionId = row.id;
-  } else if (input.method === "check") {
-    const checkNumber = String(input.checkNumber || "").trim();
-    if (!checkNumber) refuse("Enter the check number.");
-    data.checkNumber = checkNumber;
-    data.bankAccountLabel = String(input.bankAccountLabel || "Operating").trim();
-    const used = await tx.payout.findFirst({ where: { checkNumber, bankAccountLabel: data.bankAccountLabel, id: { not: payout.id } } });
-    if (used) refuse(`Check ${checkNumber} on ${data.bankAccountLabel} is already used.`);
-  } else {
-    const reference = String(input.transferReference || "").trim();
-    if (!reference) refuse("Enter the bank transfer reference.");
-    data.transferReference = reference;
-  }
-  await compareAndSet(tx, "payout", payout.id, "ready", data, "This payout was just paid by someone else.");
-  if (input.method === "cash") {
-    await drawerEvent(ctx, String(data.drawerSessionId), "payout", cashCents, `payout:${payout.id}`, { payoutId: payout.id, ticketId: payout.ticket, note: cashCents !== payout.amountCents ? `Rounded up from ${payout.amountCents} cents` : "" });
-  }
-  await ctx.audit({ eventType: "payout.paid", aggregateType: "Payout", aggregateId: payout.id, yardId, after: { method: input.method, amountCents: payout.amountCents, cashCents: input.method === "cash" ? cashCents : void 0, checkNumber: data.checkNumber, transferReference: data.transferReference } });
-  if (payout.ticket) await maybeSettleTicket(tx, payout.ticket, now);
-  if (payout.settlement) await settleIfPaid(ctx, payout.settlement);
-  return tx.payout.findUnique({ where: { id: payout.id } });
-}
-async function returnPayoutTx(ctx, input) {
-  const reason = String(input.reason || "").trim();
-  if (reason.length < 3) refuse("Give the reason the payment came back.");
-  const payout = await lockRow(ctx.tx, "Payout", input.payoutId);
-  if (!payout) refuse("Payout not found.");
-  if (payout.status !== "paid") refuse("Only a paid payout can be returned.");
-  if (payout.method === "cash") refuse("A cash payout cannot be returned; record cash received with an adjustment ticket.");
-  await compareAndSet(ctx.tx, "payout", payout.id, "paid", { status: "returned", returnReason: reason });
-  const replacement = await ctx.tx.payout.create({
-    data: {
-      ticketId: payout.ticket,
-      settlementId: payout.settlement,
-      sellerId: payout.seller,
-      accountId: payout.account,
-      amountCents: payout.amountCents,
-      status: "ready",
-      allowedMethods: payout.allowedMethods,
-      mailToAddress: payout.mailToAddress,
-      replacesId: payout.id
-    }
-  });
-  const lines = await ctx.tx.ticketLine.findMany({ where: { payouts: { some: { id: payout.id } } }, select: { id: true } });
-  if (lines.length) await ctx.tx.payout.update({ where: { id: replacement.id }, data: { lines: { connect: lines } } });
-  await ctx.audit({ eventType: "payout.returned", aggregateType: "Payout", aggregateId: payout.id, after: { replacementId: replacement.id }, reason });
-  return replacement;
-}
-async function cancelPayoutTx(ctx, input) {
-  const reason = String(input.reason || "").trim();
-  if (reason.length < 3) refuse("Give a reason.");
-  const payout = await lockRow(ctx.tx, "Payout", input.payoutId);
-  if (!payout) refuse("Payout not found.");
-  await compareAndSet(ctx.tx, "payout", payout.id, ["ready", "held", "pending"], { status: "cancelled", cancelReason: reason }, "Only an unpaid payout can be cancelled.");
-  await ctx.audit({ eventType: "payout.cancelled", aggregateType: "Payout", aggregateId: payout.id, reason });
-  return ctx.tx.payout.findUnique({ where: { id: payout.id } });
-}
-async function applyPaymentToInvoice(ctx, invoiceId, amountCents) {
-  const invoice = await lockRow(ctx.tx, "Invoice", invoiceId);
-  if (!invoice) refuse("Invoice not found.");
-  if (invoice.status === "void") refuse("This invoice is void.");
-  if (invoice.status === "paid") refuse("This invoice is already paid.");
-  const balance = invoice.totalCents - invoice.paidCents;
-  if (amountCents > balance) refuse(`The balance due is ${(balance / 100).toFixed(2)}.`);
-  const paid = invoice.paidCents + amountCents;
-  const status2 = paid >= invoice.totalCents ? "paid" : "partially_paid";
-  await compareAndSet(ctx.tx, "invoice", invoice.id, ["open", "partially_paid"], { paidCents: paid, status: status2 });
-  if (status2 === "paid") await afterInvoicePaid(ctx, { ...invoice, id: invoice.id, status: status2, paidCents: paid });
-  return status2;
-}
-async function afterInvoicePaid(ctx, invoice) {
-  const full = await ctx.tx.invoice.findUnique({ where: { id: invoice.id } });
-  if (full.kind === "sale") await afterSaleInvoicePaid(ctx.tx, full, ctx.now);
-  if (full.ticketId) await maybeSettleTicket(ctx.tx, full.ticketId, ctx.now);
-  if (full.settlementId) await settleIfPaid(ctx, full.settlementId);
-  if (full.kind === "service" || full.serviceRequestId) {
-    const request = await ctx.tx.serviceRequest.findFirst({ where: { OR: [{ invoiceId: full.id }, ...full.serviceRequestId ? [{ id: full.serviceRequestId }] : []] } });
-    if (request?.status === "awaiting_payment") await ctx.tx.serviceRequest.updateMany({ where: { id: request.id, status: "awaiting_payment" }, data: { status: "requested" } });
-  }
-  await ctx.tx.accountCharge.updateMany({ where: { invoiceLine: { invoiceId: full.id }, status: "invoiced" }, data: { status: "settled" } });
-}
-async function recordInvoicePaymentTx(ctx, input, key) {
-  const amount = Math.trunc(Number(input.amountCents));
-  if (!Number.isSafeInteger(amount) || amount <= 0) refuse("The amount must be above zero.");
-  if (!["wire", "ach", "check", "cash"].includes(input.method)) refuse("Choose wire, ACH, check or cash.");
-  const reference = String(input.reference || "").trim();
-  if (input.method !== "cash" && !reference) refuse("Enter the payment reference (wire, ACH or check number).");
-  const status2 = await applyPaymentToInvoice(ctx, input.invoiceId, amount);
-  const payment = await ctx.tx.payment.create({
-    data: { invoiceId: input.invoiceId, method: input.method, amountCents: amount, reference, referenceKey: `manual:${input.method}:${reference || key}:${input.invoiceId}`, receivedAt: input.receivedAt ? new Date(input.receivedAt) : ctx.now, recordedById: ctx.actorId, status: "succeeded" }
-  }).catch((error) => {
-    if (error?.code === "P2002") refuse("This payment reference is already recorded on this invoice.");
-    throw error;
-  });
-  if (input.method === "cash") {
-    if (!input.drawerSessionId) refuse("Open your drawer to take cash.");
-    const { row } = await lockOpenDrawerSession(ctx, input.drawerSessionId);
-    const invoice = await ctx.tx.invoice.findUnique({ where: { id: input.invoiceId } });
-    await drawerEvent(ctx, row.id, "collect", amount, `payment:${payment.id}`, { ticketId: invoice.ticketId, note: `Invoice ${invoice.number}` });
-    if (invoice.ticketId) {
-      await ctx.tx.$executeRawUnsafe(`UPDATE "ScaleTicket" SET "collectedCents" = "collectedCents" + $1 WHERE "id" = $2`, amount, invoice.ticketId);
-      await maybeSettleTicket(ctx.tx, invoice.ticketId, ctx.now);
-    }
-  }
-  await ctx.audit({ eventType: "invoice.payment_recorded", aggregateType: "Invoice", aggregateId: input.invoiceId, after: { paymentId: payment.id, method: input.method, amountCents: amount, reference, status: status2 } });
-  return payment;
-}
-async function voidInvoiceTx(ctx, input) {
-  const reason = String(input.reason || "").trim();
-  if (reason.length < 3) refuse("Give a reason.");
-  const invoice = await lockRow(ctx.tx, "Invoice", input.invoiceId);
-  if (!invoice) refuse("Invoice not found.");
-  if (invoice.paidCents > 0) refuse("Money was received on this invoice; refund it first.");
-  await compareAndSet(ctx.tx, "invoice", invoice.id, "open", { status: "void", voidReason: reason }, "Only an open invoice can be voided.");
-  await ctx.tx.accountCharge.updateMany({ where: { invoiceLine: { invoiceId: invoice.id }, status: "invoiced" }, data: { status: "open", invoiceLineId: null } });
-  await ctx.audit({ eventType: "invoice.voided", aggregateType: "Invoice", aggregateId: invoice.id, reason });
-  return ctx.tx.invoice.findUnique({ where: { id: invoice.id } });
-}
-async function invoiceAccountChargesTx(ctx, input) {
-  const account = await ctx.tx.account.findUnique({ where: { id: input.accountId } });
-  if (!account) refuse("Account not found.");
-  const charges = await ctx.tx.accountCharge.findMany({ where: { accountId: account.id, status: "open", settlementId: null } });
-  if (!charges.length) refuse("This account has no open charges.");
-  const total = charges.reduce((s, c) => s + c.amountCents, 0);
-  if (total <= 0) refuse("The open charges do not add up to an amount due.");
-  const number = await ctx.sequence("business", "invoice");
-  const invoice = await ctx.tx.invoice.create({ data: { number, accountId: account.id, kind: "service", status: "open", subtotalCents: total, taxCents: 0, totalCents: total, dueOn: new Date(ctx.now.getTime() + Number(input.netDays ?? account.netDays ?? 30) * 864e5) } });
-  for (const charge of charges) {
-    const line = await ctx.tx.invoiceLine.create({ data: { invoiceId: invoice.id, description: charge.description || charge.kind, amountCents: charge.amountCents, kind: "fee" } });
-    const won = await ctx.tx.accountCharge.updateMany({ where: { id: charge.id, status: "open" }, data: { status: "invoiced", invoiceLineId: line.id } });
-    if (won.count !== 1) refuse("A charge changed while invoicing. Try again.");
-  }
-  await ctx.audit({ eventType: "invoice.issued", aggregateType: "Invoice", aggregateId: invoice.id, after: { totalCents: total, charges: charges.length } });
-  return invoice;
-}
-function publicBaseUrl() {
-  return (process.env.PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000")).replace(/\/$/, "");
-}
-async function activeCardProvider(tx) {
-  const provider = await tx.paymentProvider.findFirst({ where: { code: "pp_stripe", isInstalled: true } });
-  if (!provider) refuse("Card payments are not switched on. Install the Stripe provider in Settings \u2192 Payments.");
-  return provider;
-}
-async function createCardSessionTx(ctx, target, key) {
-  const { tx } = ctx;
-  let amountCents = 0;
-  let description = "";
-  let payerEmail = "";
-  if (target.invoiceId) {
-    const invoice = await lockRow(tx, "Invoice", target.invoiceId);
-    if (!invoice || !["open", "partially_paid"].includes(invoice.status)) refuse("This invoice is not open.");
-    amountCents = invoice.totalCents - invoice.paidCents;
-    description = `Invoice ${invoice.number}`;
-  } else if (target.serviceRequestId) {
-    const request = await lockRow(tx, "ServiceRequest", target.serviceRequestId);
-    if (!request || request.status !== "awaiting_payment") refuse("This request has nothing to pay.");
-    amountCents = request.feeCents;
-    description = `Service request ${request.number}`;
-  } else refuse("Choose what to pay.");
-  if (amountCents <= 0) refuse("Nothing is due.");
-  const existing = await tx.paymentSession.findFirst({ where: { ...target.invoiceId ? { invoiceId: target.invoiceId } : { serviceRequestId: target.serviceRequestId }, status: "pending", amountCents, expiresAt: { gt: ctx.now } } });
-  if (existing?.providerPaymentId) return { session: existing, reuse: true, description, payerEmail };
-  const provider = await activeCardProvider(tx);
-  const settings = await businessSettings(tx);
-  const session = existing || await tx.paymentSession.create({
-    data: {
-      providerId: provider.id,
-      invoiceId: target.invoiceId || null,
-      serviceRequestId: target.serviceRequestId || null,
-      payerId: ctx.actorId,
-      amountCents,
-      currencyCode: settings.currencyCode || "USD",
-      status: "pending",
-      idempotencyKeyHash: hashKey(`card-session:${key}`),
-      expiresAt: new Date(ctx.now.getTime() + 23 * 36e5)
-    }
-  });
-  if (ctx.actorId) payerEmail = (await tx.user.findUnique({ where: { id: ctx.actorId } }))?.email || "";
-  return { session, reuse: false, description, payerEmail };
-}
-async function startProviderCheckout(prisma, sessionId, input) {
-  const session = await prisma.paymentSession.findUnique({ where: { id: sessionId }, include: { provider: true } });
-  if (session.providerPaymentId) {
-    const meta = session.metadata || {};
-    return { sessionId, url: meta.url || null };
-  }
-  const { adapter } = await paymentAdapter(session.provider.code);
-  const base = publicBaseUrl();
-  const sep = input.returnPath.includes("?") ? "&" : "?";
-  const result = await adapter.createPaymentFunction({
-    provider: { code: session.provider.code },
-    amount: session.amountCents,
-    currency: session.currencyCode,
-    description: input.description,
-    customerEmail: input.payerEmail,
-    idempotencyKey: `recycling-session-${session.id}`,
-    metadata: { paymentSessionId: session.id },
-    successUrl: `${base}${input.returnPath}${sep}payment=${session.id}`,
-    cancelUrl: `${base}${input.returnPath}${sep}payment=${session.id}&cancelled=1`
-  });
-  await prisma.paymentSession.updateMany({ where: { id: session.id, providerPaymentId: null }, data: { providerPaymentId: result.id, metadata: { url: result.url } } });
-  return { sessionId, url: result.url };
-}
-async function reconcileCardSession(context, sessionId) {
-  const prisma = context.sudo().prisma;
-  const session = await prisma.paymentSession.findUnique({ where: { id: sessionId }, include: { provider: true } });
-  if (!session) throw new CommandError("Payment not found.", "NOT_FOUND");
-  const registration = getPaymentProviderRegistration(session.provider?.code || "");
-  if (!registration || registration.settlement !== "processor" || !session.providerPaymentId) return session;
-  if (!["pending", "requires_action", "authorized"].includes(session.status)) return session;
-  const { adapter } = await paymentAdapter(session.provider.code);
-  const remote = await adapter.getPaymentStatusFunction({ provider: { code: session.provider.code }, paymentId: session.providerPaymentId });
-  const observed = String(remote.status || "");
-  if (remote.amount != null && Number(remote.amount) !== session.amountCents) throw new CommandError("The provider reported a different amount. Review this payment with the provider.");
-  const next = observed === "expired" ? "cancelled" : observed === "refunded" || observed === "partially_refunded" ? "captured" : observed;
-  if (!SESSION_FORWARD[session.status]?.includes(next)) return session;
-  return runCommand(context.sudo(), { name: "captureCardSession", input: { sessionId }, idempotencyKey: `${sessionId}:${next}` }, async (ctx) => {
-    const row = await lockRow(ctx.tx, "PaymentSession", sessionId);
-    if (!SESSION_FORWARD[row.status]?.includes(next)) return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
-    if (next !== "captured") {
-      await compareAndSet(ctx.tx, "paymentSession", sessionId, row.status, { status: next });
-      return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
-    }
-    await compareAndSet(ctx.tx, "paymentSession", sessionId, row.status, { status: "captured", capturedAt: ctx.now, capturedCents: row.amountCents });
-    const payment = await ctx.tx.payment.create({ data: { invoiceId: row.invoice, sessionId, method: "card", amountCents: row.amountCents, reference: row.providerPaymentId, referenceKey: `card:${row.providerPaymentId}`, receivedAt: ctx.now, status: "succeeded" } });
-    if (row.invoice) {
-      const invoice = await lockRow(ctx.tx, "Invoice", row.invoice);
-      const room = invoice.totalCents - invoice.paidCents;
-      if (invoice.status === "void" || room < row.amountCents) {
-        await ctx.audit({ eventType: "payment.overpaid", aggregateType: "PaymentSession", aggregateId: sessionId, after: { invoiceId: row.invoice, amountCents: row.amountCents, balanceCents: room }, reason: "Card payment captured after the invoice was settled or voided; refund it." });
-      } else {
-        await applyPaymentToInvoice(ctx, row.invoice, row.amountCents);
-      }
-    }
-    if (row.serviceRequest) {
-      await ctx.tx.serviceRequest.updateMany({ where: { id: row.serviceRequest, status: "awaiting_payment" }, data: { status: "requested" } });
-    }
-    await ctx.audit({ eventType: "payment.captured", aggregateType: "PaymentSession", aggregateId: sessionId, after: { paymentId: payment.id, amountCents: row.amountCents } });
-    return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
-  });
-}
-async function processPaymentWebhook(context, input) {
-  const prisma = context.sudo().prisma;
-  const code = input.providerCode.startsWith("pp_") ? input.providerCode : `pp_${input.providerCode}`;
-  const registration = getPaymentProviderRegistration(code);
-  if (!registration?.webhook) return { ok: false, status: 404, error: "Unknown provider." };
-  const provider = await prisma.paymentProvider.findFirst({ where: { code, isInstalled: true } });
-  if (!provider) return { ok: false, status: 404, error: "Provider is not installed." };
-  let rawText;
-  let event;
-  try {
-    rawText = new TextDecoder("utf-8", { fatal: true }).decode(input.rawBody);
-    event = JSON.parse(rawText);
-  } catch {
-    return { ok: false, status: 400, error: "Body is not JSON." };
-  }
-  const { adapter } = await paymentAdapter(code);
-  const verdict = await adapter.handleWebhookFunction({ provider: { code }, event, headers: input.headers, rawBody: rawText });
-  if (!verdict?.isValid) return { ok: false, status: 400, error: "Signature is invalid." };
-  const eventId = String(event?.id || "");
-  if (!eventId) return { ok: false, status: 400, error: "Missing event id." };
-  const payloadHash = paymentWebhookPayloadHash(input.rawBody);
-  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { providerEventId: `${code}:${eventId}` } });
-  if (existing) return { ok: existing.payloadHash === payloadHash, status: existing.payloadHash === payloadHash ? 200 : 409, replayed: true };
-  let sessionId = String(verdict.metadata?.paymentSessionId || "");
-  if (!sessionId && verdict.checkoutSessionId) sessionId = (await prisma.paymentSession.findFirst({ where: { providerPaymentId: verdict.checkoutSessionId } }))?.id || "";
-  let result = { ignored: true };
-  if (sessionId) {
-    const session = await reconcileCardSession(context, sessionId);
-    result = { paymentSessionId: sessionId, status: session?.status };
-  }
-  try {
-    await prisma.paymentWebhookEvent.create({ data: { provider: code, providerEventId: `${code}:${eventId}`, type: String(event?.type || ""), payloadHash, processedAt: /* @__PURE__ */ new Date(), result } });
-  } catch (error) {
-    if (error?.code !== "P2002") throw error;
-    return { ok: true, status: 200, replayed: true };
-  }
-  return { ok: true, status: 200, replayed: false, result };
-}
-async function reserveRefundTx(ctx, input, key) {
-  const amount = Math.trunc(Number(input.amountCents));
-  if (!Number.isSafeInteger(amount) || amount <= 0) refuse("The refund must be above zero.");
-  const reason = String(input.reason || "").trim();
-  if (reason.length < 3) refuse("Give a reason for the refund.");
-  const payment = await lockRow(ctx.tx, "Payment", input.paymentId);
-  if (!payment || payment.status !== "succeeded") refuse("Payment not found.");
-  const pending = await ctx.tx.refund.aggregate({ where: { paymentId: payment.id, status: "pending" }, _sum: { amountCents: true } });
-  const room = payment.amountCents - payment.refundedCents - (pending._sum.amountCents || 0);
-  if (amount > room) refuse(`At most ${(room / 100).toFixed(2)} can be refunded on this payment.`);
-  const refund = await ctx.tx.refund.create({ data: { paymentId: payment.id, sessionId: payment.session, amountCents: amount, reason, status: "pending", claimId: input.claimId || null, serviceRequestId: input.serviceRequestId || null, createdById: ctx.actorId, idempotencyKeyHash: hashKey(`refund:${key}`) } });
-  if (payment.method !== "card") {
-    await finishRefund(ctx, refund.id, { ok: true, providerRefundId: null });
-  }
-  await ctx.audit({ eventType: "refund.created", aggregateType: "Refund", aggregateId: refund.id, after: { paymentId: payment.id, amountCents: amount, method: payment.method }, reason });
-  return ctx.tx.refund.findUnique({ where: { id: refund.id } });
-}
-async function finishRefund(ctx, refundId, outcome) {
-  const refund = await lockRow(ctx.tx, "Refund", refundId);
-  if (!refund || refund.status !== "pending") return;
-  if (!outcome.ok) {
-    await compareAndSet(ctx.tx, "refund", refundId, "pending", { status: "failed", failureMessage: outcome.failureMessage || "The provider refused the refund." });
-    return;
-  }
-  await compareAndSet(ctx.tx, "refund", refundId, "pending", { status: "succeeded", providerRefundId: outcome.providerRefundId });
-  const payment = await lockRow(ctx.tx, "Payment", refund.payment);
-  await ctx.tx.payment.update({ where: { id: payment.id }, data: { refundedCents: payment.refundedCents + refund.amountCents } });
-  if (payment.session) {
-    const s = await lockRow(ctx.tx, "PaymentSession", payment.session);
-    const refunded = s.refundedCents + refund.amountCents;
-    await ctx.tx.paymentSession.update({ where: { id: s.id }, data: { refundedCents: refunded, status: refunded >= s.capturedCents ? "refunded" : "partially_refunded" } });
-  }
-  if (payment.invoice && !refund.claim) {
-    const invoice = await lockRow(ctx.tx, "Invoice", payment.invoice);
-    await ctx.tx.invoice.update({ where: { id: invoice.id }, data: { refundedCents: invoice.refundedCents + refund.amountCents } });
-  }
-}
-async function runProviderRefund(context, refundId) {
-  const prisma = context.sudo().prisma;
-  const refund = await prisma.refund.findUnique({ where: { id: refundId }, include: { session: { include: { provider: true } } } });
-  if (!refund || refund.status !== "pending" || !refund.session?.providerPaymentId) return refund;
-  const { adapter } = await paymentAdapter(refund.session.provider.code);
-  let outcome;
-  try {
-    const result = await adapter.refundPaymentFunction({ provider: { code: refund.session.provider.code }, paymentId: refund.session.providerPaymentId, amount: refund.amountCents, idempotencyKey: `recycling-refund-${refund.id}` });
-    outcome = { ok: result.status === "refunded" || result.status === "pending", providerRefundId: result.id || null, failureMessage: result.failureMessage };
-  } catch (error) {
-    outcome = { ok: false, providerRefundId: null, failureMessage: error instanceof Error ? error.message : String(error) };
-  }
-  await runCommand(context.sudo(), { name: "finishRefund", input: { refundId }, idempotencyKey: `finish:${refundId}` }, async (ctx) => {
-    await finishRefund(ctx, refundId, outcome);
-    return { id: refundId };
-  });
-  return prisma.refund.findUnique({ where: { id: refundId } });
-}
-async function buildSettlementTx(ctx, input) {
-  const { tx } = ctx;
-  const account = await tx.account.findUnique({ where: { id: input.accountId } });
-  if (!account) refuse("Account not found.");
-  const start = new Date(input.periodStart);
-  const end = new Date(input.periodEnd);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) refuse("The period is not valid.");
-  await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", "recycling-settlement", account.id);
-  const tickets = await tx.scaleTicket.findMany({ where: { accountId: account.id, paymentMode: "on_account", status: "completed", settlementId: null, completedAt: { gte: start, lt: end } } });
-  const charges = await tx.accountCharge.findMany({ where: { accountId: account.id, status: "open", settlementId: null, OR: [{ serviceDate: null }, { serviceDate: { lt: end } }] } });
-  const donations = account.isNonprofit ? await tx.donation.findMany({ where: { accountId: account.id, status: "credited", settlementId: null, kind: "payout_donation" } }) : [];
-  if (!tickets.length && !charges.length && !donations.length) refuse("Nothing is due for this account in that period.");
-  const ticketTotal = tickets.reduce((s, t) => s + t.totalCents, 0);
-  const chargeTotal = charges.reduce((s, c) => s + c.amountCents, 0);
-  const donationTotal = donations.reduce((s, d) => s + d.amountCents, 0);
-  const number = await ctx.sequence("business", "settlement");
-  const settlement = await tx.settlement.create({
-    data: { accountId: account.id, number, status: "draft", periodStart: start, periodEnd: end, ticketTotalCents: ticketTotal, chargeTotalCents: chargeTotal, donationTotalCents: donationTotal, netCents: ticketTotal - chargeTotal + donationTotal }
-  });
-  for (const t of tickets) if ((await tx.scaleTicket.updateMany({ where: { id: t.id, settlementId: null, status: "completed" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A ticket joined another settlement. Try again.");
-  for (const c of charges) if ((await tx.accountCharge.updateMany({ where: { id: c.id, settlementId: null, status: "open" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A charge joined another settlement. Try again.");
-  for (const d of donations) if ((await tx.donation.updateMany({ where: { id: d.id, settlementId: null, status: "credited" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A donation joined another settlement. Try again.");
-  await ctx.audit({ eventType: "settlement.built", aggregateType: "Settlement", aggregateId: settlement.id, after: { tickets: tickets.length, charges: charges.length, donations: donations.length, netCents: settlement.netCents } });
-  return settlement;
-}
-async function approveSettlementTx(ctx, input) {
-  const { tx, now } = ctx;
-  const s = await lockRow(tx, "Settlement", input.settlementId);
-  if (!s) refuse("Settlement not found.");
-  const account = await tx.account.findUnique({ where: { id: s.account } });
-  const data = { status: "approved", approvedById: ctx.actorId, approvedAt: now };
-  if (s.netCents > 0) {
-    const payout = await tx.payout.create({ data: { settlementId: s.id, accountId: s.account, amountCents: s.netCents, status: "ready", allowedMethods: ["check", "transfer"] } });
-    data.payoutId = payout.id;
-  } else if (s.netCents < 0) {
-    const number = await ctx.sequence("business", "invoice");
-    const invoice = await tx.invoice.create({ data: { number, accountId: s.account, kind: "settlement_balance", status: "open", subtotalCents: -s.netCents, taxCents: 0, totalCents: -s.netCents, settlementId: s.id, dueOn: new Date(now.getTime() + Number(account?.netDays ?? 30) * 864e5), lines: { create: [{ description: `Settlement ${s.number} balance`, amountCents: -s.netCents, kind: "adjustment" }] } } });
-    data.invoiceId = invoice.id;
-  }
-  await compareAndSet(tx, "settlement", s.id, "draft", data, "Only a draft settlement can be approved.");
-  await tx.accountCharge.updateMany({ where: { settlementId: s.id, status: "open" }, data: { status: "settled" } });
-  if (s.netCents === 0) await markSettlementPaid(ctx, s.id);
-  await ctx.audit({ eventType: "settlement.approved", aggregateType: "Settlement", aggregateId: s.id, after: { netCents: s.netCents, payoutId: data.payoutId, invoiceId: data.invoiceId } });
-  return tx.settlement.findUnique({ where: { id: s.id } });
-}
-async function markSettlementPaid(ctx, settlementId) {
-  const won = await ctx.tx.settlement.updateMany({ where: { id: settlementId, status: "approved" }, data: { status: "paid", paidAt: ctx.now } });
-  if (won.count !== 1) return;
-  await ctx.tx.donation.updateMany({ where: { settlementId, status: "credited" }, data: { status: "disbursed" } });
-  const tickets = await ctx.tx.scaleTicket.findMany({ where: { settlementId }, select: { id: true } });
-  for (const t of tickets) await maybeSettleTicket(ctx.tx, t.id, ctx.now);
-  await ctx.audit({ eventType: "settlement.paid", aggregateType: "Settlement", aggregateId: settlementId });
-}
-async function settleIfPaid(ctx, settlementId) {
-  const s = await ctx.tx.settlement.findUnique({ where: { id: settlementId }, include: { payout: true, invoice: true } });
-  if (!s || s.status !== "approved") return;
-  if (s.payout && s.payout.status === "paid" || s.invoice && s.invoice.status === "paid") await markSettlementPaid(ctx, settlementId);
-}
-async function voidSettlementTx(ctx, input) {
-  const reason = String(input.reason || "").trim();
-  if (reason.length < 3) refuse("Give a reason.");
-  const s = await lockRow(ctx.tx, "Settlement", input.settlementId);
-  if (!s) refuse("Settlement not found.");
-  if (s.status === "approved") {
-    const payout = s.payout ? await ctx.tx.payout.findUnique({ where: { id: s.payout } }) : null;
-    const invoice = s.invoice ? await ctx.tx.invoice.findUnique({ where: { id: s.invoice } }) : null;
-    if (payout?.status === "paid" || invoice && invoice.paidCents > 0) refuse("Money moved on this settlement; it cannot be voided.");
-    if (payout) await compareAndSet(ctx.tx, "payout", payout.id, ["ready", "held", "pending"], { status: "cancelled", cancelReason: `Settlement voided: ${reason}` });
-    if (invoice) await compareAndSet(ctx.tx, "invoice", invoice.id, "open", { status: "void", voidReason: `Settlement voided: ${reason}` });
-    await ctx.tx.accountCharge.updateMany({ where: { settlementId: s.id, status: "settled" }, data: { status: "open" } });
-  }
-  await compareAndSet(ctx.tx, "settlement", s.id, ["draft", "approved"], { status: "void", voidReason: reason }, "A paid settlement cannot be voided.");
-  await ctx.tx.scaleTicket.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
-  await ctx.tx.accountCharge.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
-  await ctx.tx.donation.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
-  await ctx.audit({ eventType: "settlement.voided", aggregateType: "Settlement", aggregateId: s.id, reason });
-  return ctx.tx.settlement.findUnique({ where: { id: s.id } });
-}
-async function canSeeInvoice(context, invoice) {
-  const session = context.session;
-  if (hasFlag(session, "canManageFinance") || hasFlag(session, "canPaySellers")) return true;
-  if (!session?.itemId) return false;
-  const prisma = context.sudo().prisma;
-  if (invoice.accountId && await prisma.accountContact.findFirst({ where: { accountId: invoice.accountId, userId: session.itemId, status: "active", role: { in: ["owner", "billing", "admin"] } } })) return true;
-  if (invoice.sellerId && await prisma.seller.findFirst({ where: { id: invoice.sellerId, userId: session.itemId } })) return true;
-  return false;
-}
-var import_node_crypto8, hashKey, SESSION_FORWARD, moneyTypeDefs, moneyMutationDefs, moneyQueryDefs, moneyResolvers;
-var init_money = __esm({
-  "features/keystone/commands/money.ts"() {
-    "use strict";
-    import_node_crypto8 = require("node:crypto");
-    init_access();
-    init_command();
-    init_domain();
-    init_sales();
-    init_ticketMath();
-    init_payment();
-    init_paymentWebhookSecurity();
-    hashKey = (value) => (0, import_node_crypto8.createHash)("sha256").update(value).digest("hex");
-    SESSION_FORWARD = {
-      pending: ["captured", "failed", "cancelled", "expired"],
-      requires_action: ["captured", "failed", "cancelled", "expired"],
-      authorized: ["captured", "failed", "cancelled"]
-    };
-    moneyTypeDefs = `
-  type CardCheckout { paymentSessionId: ID!, url: String }
-`;
-    moneyMutationDefs = `
-  openDrawerSession(drawerId: ID!, openingFloatCents: Int!, idempotencyKey: String): CashDrawerSession
-  moveDrawerCash(sessionId: ID!, kind: String!, amountCents: Int!, note: String, idempotencyKey: String!): CashDrawerSession
-  countDrawer(sessionId: ID!, countedCents: Int!, idempotencyKey: String): CashDrawerSession
-  recountDrawer(sessionId: ID!): CashDrawerSession
-  approveDrawerClose(sessionId: ID!, note: String!, idempotencyKey: String): CashDrawerSession
-  payPayout(payoutId: ID!, method: String!, drawerSessionId: ID, checkNumber: String, bankAccountLabel: String, transferReference: String, idempotencyKey: String): Payout
-  returnPayout(payoutId: ID!, reason: String!, idempotencyKey: String): Payout
-  cancelPayout(payoutId: ID!, reason: String!, idempotencyKey: String): Payout
-  recordInvoicePayment(invoiceId: ID!, method: String!, amountCents: Int!, reference: String, drawerSessionId: ID, receivedAt: String, idempotencyKey: String!): Payment
-  voidInvoice(invoiceId: ID!, reason: String!, idempotencyKey: String): Invoice
-  invoiceAccountCharges(accountId: ID!, netDays: Int, idempotencyKey: String): Invoice
-  payInvoiceByCard(invoiceId: ID!, returnPath: String, idempotencyKey: String!): CardCheckout
-  reconcilePaymentSession(paymentSessionId: ID!): PaymentSession
-  refundPayment(paymentId: ID!, amountCents: Int!, reason: String!, idempotencyKey: String!): Refund
-  buildSettlement(accountId: ID!, periodStart: String!, periodEnd: String!, idempotencyKey: String): Settlement
-  approveSettlement(settlementId: ID!, idempotencyKey: String): Settlement
-  voidSettlement(settlementId: ID!, reason: String!, idempotencyKey: String): Settlement
-`;
-    moneyQueryDefs = `
-  payoutQueue(yardId: ID, includeReturned: Boolean): [Payout!]
-`;
-    moneyResolvers = {
-      Mutation: {
-        openDrawerSession: (_, a, c) => runCommand(c, { name: "openDrawerSession", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"], aggregateType: "CashDrawerSession" }, (ctx) => openDrawerSessionTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-        moveDrawerCash: (_, a, c) => runCommand(c, { name: "moveDrawerCash", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => moveDrawerCashTx(ctx, a, String(cleanKey(a.idempotencyKey)))).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-        countDrawer: (_, a, c) => runCommand(c, { name: "countDrawer", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => countDrawerTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-        recountDrawer: (_, a, c) => runCommand(c, { name: "recountDrawer", input: a, permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => recountDrawerTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-        approveDrawerClose: (_, a, c) => runCommand(c, { name: "approveDrawerClose", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canApproveVariances"] }, (ctx) => approveDrawerCloseTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-        payPayout: (_, a, c) => runCommand(c, { name: "payPayout", input: { ...a, idempotencyKey: void 0 }, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canPaySellers", aggregateType: "Payout" }, (ctx) => payPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
-        returnPayout: (_, a, c) => runCommand(c, { name: "returnPayout", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => returnPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
-        cancelPayout: (_, a, c) => runCommand(c, { name: "cancelPayout", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canApproveVariances" }, (ctx) => cancelPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
-        recordInvoicePayment: (_, a, c) => runCommand(c, { name: "recordInvoicePayment", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canManageFinance", "canPaySellers"] }, (ctx) => recordInvoicePaymentTx(ctx, a, String(cleanKey(a.idempotencyKey)))).then((r) => c.db.Payment.findOne({ where: { id: r.id } })),
-        voidInvoice: (_, a, c) => runCommand(c, { name: "voidInvoice", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => voidInvoiceTx(ctx, a)).then((r) => c.db.Invoice.findOne({ where: { id: r.id } })),
-        invoiceAccountCharges: (_, a, c) => runCommand(c, { name: "invoiceAccountCharges", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => invoiceAccountChargesTx(ctx, a)).then((r) => c.db.Invoice.findOne({ where: { id: r.id } })),
-        payInvoiceByCard: async (_, a, c) => {
-          const invoice = await c.sudo().prisma.invoice.findUnique({ where: { id: a.invoiceId } });
-          if (!invoice || !await canSeeInvoice(c, invoice)) throw new CommandError("Invoice not found.", "NOT_FOUND");
-          const created = await runCommand(c, { name: "payInvoiceByCard", input: { invoiceId: a.invoiceId }, idempotencyKey: cleanKey(a.idempotencyKey), requireSignIn: true }, (ctx) => createCardSessionTx(ctx, { invoiceId: a.invoiceId }, String(cleanKey(a.idempotencyKey))));
-          const returnPath = typeof a.returnPath === "string" && a.returnPath.startsWith("/") && !a.returnPath.startsWith("//") ? a.returnPath : `/account/invoices/${a.invoiceId}`;
-          const checkout = await startProviderCheckout(c.sudo().prisma, created.session.id, { description: created.description, payerEmail: created.payerEmail, returnPath });
-          return { paymentSessionId: checkout.sessionId, url: checkout.url };
-        },
-        reconcilePaymentSession: async (_, a, c) => {
-          const session = await c.sudo().prisma.paymentSession.findUnique({ where: { id: a.paymentSessionId } });
-          if (!session) throw new CommandError("Payment not found.", "NOT_FOUND");
-          const staff = hasFlag(c.session, "canManageFinance");
-          if (!staff && session.payerId !== c.session?.itemId) throw new CommandError("Payment not found.", "NOT_FOUND");
-          const result = await reconcileCardSession(c, a.paymentSessionId);
-          return staff ? c.db.PaymentSession.findOne({ where: { id: result.id } }) : { id: result.id, status: result.status, amountCents: result.amountCents };
-        },
-        refundPayment: async (_, a, c) => {
-          const r = await runCommand(c, { name: "refundPayment", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => reserveRefundTx(ctx, a, String(cleanKey(a.idempotencyKey))));
-          if (r.status === "pending") await runProviderRefund(c, r.id);
-          return c.db.Refund.findOne({ where: { id: r.id } });
-        },
-        buildSettlement: (_, a, c) => runCommand(c, { name: "buildSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => buildSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } })),
-        approveSettlement: (_, a, c) => runCommand(c, { name: "approveSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => approveSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } })),
-        voidSettlement: (_, a, c) => runCommand(c, { name: "voidSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => voidSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } }))
-      },
-      Query: {
-        payoutQueue: async (_, { yardId, includeReturned }, c) => {
-          if (!hasFlag(c.session, "canPaySellers") && !hasFlag(c.session, "canManageFinance")) throw new CommandError("Staff only.", "FORBIDDEN");
-          await refreshDuePayouts(c.sudo().prisma, /* @__PURE__ */ new Date());
-          return c.db.Payout.findMany({ where: { status: { in: includeReturned ? ["ready", "held", "returned"] : ["ready", "held"] }, ...yardId ? { ticket: { yard: { id: { equals: yardId } } } } : {} }, orderBy: [{ createdAt: "asc" }] });
-        }
-      }
-    };
-  }
-});
-
-// keystone.ts
-var keystone_exports = {};
-__export(keystone_exports, {
-  default: () => keystone_default2
-});
-module.exports = __toCommonJS(keystone_exports);
-
-// features/keystone/index.ts
-var import_auth = require("@keystone-6/auth");
-var import_core15 = require("@keystone-6/core");
-var import_config = require("dotenv/config");
-
-// features/keystone/models/people.ts
-var import_core = require("@keystone-6/core");
-var import_fields2 = require("@keystone-6/core/fields");
-init_access();
-
-// features/keystone/models/trackingFields.ts
-var import_fields = require("@keystone-6/core/fields");
-var trackingFields = {
-  createdAt: (0, import_fields.timestamp)({
-    access: { read: () => true, create: () => false, update: () => false },
-    validation: { isRequired: true },
-    defaultValue: { kind: "now" },
-    ui: {
-      createView: { fieldMode: "hidden" },
-      itemView: { fieldMode: "read" }
-    }
-  }),
-  updatedAt: (0, import_fields.timestamp)({
-    access: { read: () => true, create: () => false, update: () => false },
-    db: { updatedAt: true },
-    validation: { isRequired: true },
-    defaultValue: { kind: "now" },
-    ui: {
-      createView: { fieldMode: "hidden" },
-      itemView: { fieldMode: "read" }
-    }
-  })
-};
-
-// features/keystone/models/people.ts
-var canManageStaff = ({ session }) => permissions.canManageStaff({ session }) || permissions.canManagePeople({ session });
-var User = (0, import_core.list)({
-  access: {
-    operation: {
-      query: isSignedIn,
-      create: canManageStaff,
-      update: isSignedIn,
-      delete: canManageStaff
-    },
-    filter: {
-      query: rules.canReadPeople,
-      update: rules.canUpdatePeople
-    }
-  },
-  ui: {
-    hideCreate: (args) => !canManageStaff(args),
-    hideDelete: (args) => !canManageStaff(args),
-    listView: { initialColumns: ["name", "email", "role", "yards"] }
-  },
-  fields: {
-    name: (0, import_fields2.text)({ validation: { isRequired: true } }),
-    email: (0, import_fields2.text)({ isFilterable: false, isOrderable: false, isIndexed: "unique", validation: { isRequired: true } }),
-    password: (0, import_fields2.password)({
-      access: {
-        read: denyAll,
-        update: ({ session, item }) => canManageStaff({ session }) || session?.itemId === item.id
-      },
-      validation: { isRequired: true }
-    }),
-    phone: (0, import_fields2.text)(),
-    role: (0, import_fields2.relationship)({
-      ref: "Role.assignedTo",
-      access: { create: canManageStaff, update: canManageStaff },
-      ui: { itemView: { fieldMode: (args) => canManageStaff(args) ? "edit" : "read" } }
-    }),
-    yards: (0, import_fields2.relationship)({
-      ref: "Yard.staff",
-      many: true,
-      access: { create: canManageStaff, update: canManageStaff },
-      ui: { itemView: { fieldMode: (args) => canManageStaff(args) ? "edit" : "read" } }
-    }),
-    sellerProfile: (0, import_fields2.relationship)({
-      ref: "Seller.user",
-      access: { create: denyAll, update: denyAll },
-      ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "read" } }
-    }),
-    accountContacts: (0, import_fields2.relationship)({
-      ref: "AccountContact.user",
-      many: true,
-      access: { create: denyAll, update: denyAll },
-      ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "read" } }
-    }),
-    ...trackingFields
-  }
-});
-var Role = (0, import_core.list)({
-  access: {
-    operation: {
-      query: isSignedIn,
-      create: permissions.canManageRoles,
-      update: permissions.canManageRoles,
-      delete: permissions.canManageRoles
-    }
-  },
-  ui: {
-    hideCreate: (args) => !permissions.canManageRoles(args),
-    hideDelete: (args) => !permissions.canManageRoles(args),
-    listView: { initialColumns: ["name", "assignedTo"] },
-    itemView: { defaultFieldMode: (args) => permissions.canManageRoles(args) ? "edit" : "read" }
-  },
-  fields: {
-    name: (0, import_fields2.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    ...Object.fromEntries(ROLE_FLAGS.map((flag2) => [flag2, (0, import_fields2.checkbox)({ defaultValue: false })])),
-    assignedTo: (0, import_fields2.relationship)({ ref: "User.role", many: true, ui: { itemView: { fieldMode: "read" } } }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/business.ts
-var import_core2 = require("@keystone-6/core");
-init_access();
-
-// features/keystone/models/shared.ts
-var import_fields3 = require("@keystone-6/core/fields");
-init_access();
-var commandOnlyFieldText = commandOnlyField;
-var staffRead = { access: { read: ({ session }) => isStaff(session) } };
-var opts = (...values) => values.map((value) => ({ value, label: value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) }));
-function status(values, defaultValue) {
-  return (0, import_fields3.select)({
-    type: "string",
-    options: opts(...values),
-    defaultValue,
-    validation: { isRequired: true },
-    isIndexed: true,
-    ...commandOnlyField
-  });
-}
-function choice(values, defaultValue, extra = {}) {
-  return (0, import_fields3.select)({
-    type: "string",
-    options: opts(...values),
-    ...defaultValue ? { defaultValue } : {},
-    ...defaultValue ? { validation: { isRequired: true } } : {},
-    ...extra
-  });
-}
-var weight = (extra = {}) => (0, import_fields3.decimal)({ precision: 14, scale: 2, ...extra });
-var unitPrice = (extra = {}) => (0, import_fields3.decimal)({ precision: 14, scale: 5, ...extra });
-var commandCents = () => (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyField });
-var commandJson = (extra = {}) => (0, import_fields3.json)({ ...commandOnlyField, ...extra });
-var commandWeight = () => (0, import_fields3.decimal)({ precision: 14, scale: 2, defaultValue: "0", validation: { isRequired: true }, ...commandOnlyField });
-var addressFields = () => ({
-  addressLine1: (0, import_fields3.text)(),
-  addressLine2: (0, import_fields3.text)(),
-  city: (0, import_fields3.text)(),
-  region: (0, import_fields3.text)(),
-  postalCode: (0, import_fields3.text)(),
-  country: (0, import_fields3.text)({ defaultValue: "US" })
-});
-
-// features/keystone/models/business.ts
-var BusinessSettings = (0, import_core2.list)({
-  isSingleton: true,
-  graphql: { plural: "BusinessSettingsItems" },
-  access: {
-    operation: {
-      query: permissions.canAccessDashboard,
-      create: permissions.canManageSettings,
-      update: permissions.canManageSettings,
-      delete: denyAll
-    }
-  },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true }, defaultValue: "Recycling" }),
-    legalName: (0, import_fields3.text)(),
-    logo: (0, import_fields3.image)({ storage: "my_images" }),
-    weightUnit: choice(["lb", "kg"], "lb"),
-    currencyCode: (0, import_fields3.text)({ defaultValue: "USD", validation: { isRequired: true } }),
-    timezone: (0, import_fields3.text)({ defaultValue: "America/New_York", validation: { isRequired: true } }),
-    isNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
-    ein: (0, import_fields3.text)(),
-    supportEmail: (0, import_fields3.text)(),
-    supportPhone: (0, import_fields3.text)(),
-    about: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    marketVisibility: choice(["buyers_only", "public_without_prices", "public"], "public_without_prices"),
-    storefrontTheme: (0, import_fields3.json)(),
-    onboardingStatus: choice(["not_started", "in_progress", "completed"], "not_started"),
-    ...trackingFields
-  }
-});
-var publicYardFilter = ({ session }) => isStaff(session) ? true : { status: { equals: "active" } };
-var Yard = (0, import_core2.list)({
-  access: {
-    operation: { query: allowAll, create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings },
-    filter: { query: publicYardFilter }
-  },
-  ui: { labelField: "name", listView: { initialColumns: ["name", "slug", "status", "city"] } },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique", defaultValue: "MAIN", ui: { description: "Short code printed on ticket numbers, for example MAIN." } }),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    status: choice(["active", "closed"], "active"),
-    ...addressFields(),
-    latitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
-    longitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
-    phone: (0, import_fields3.text)(),
-    email: (0, import_fields3.text)(),
-    timezone: (0, import_fields3.text)({ defaultValue: "America/New_York" }),
-    hours: (0, import_fields3.json)({ ui: { description: 'Per weekday open and close, e.g. {"mon":{"open":"07:00","close":"16:30"}}' } }),
-    closures: (0, import_fields3.relationship)({ ref: "YardClosure.yard", many: true }),
-    acceptsPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
-    scaleTypes: (0, import_fields3.json)(),
-    publicNotes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    payoutMethods: (0, import_fields3.json)({ defaultValue: ["cash", "check", "transfer"] }),
-    rulesProfile: (0, import_fields3.relationship)({ ref: "RulesProfile", ...staffRead }),
-    boardPriceList: (0, import_fields3.relationship)({ ref: "PriceList" }),
-    feeTaxRatePercent: (0, import_fields3.decimal)({ precision: 6, scale: 3, defaultValue: "0", validation: { isRequired: true } }),
-    scales: (0, import_fields3.relationship)({ ref: "Scale.yard", many: true, ...staffRead }),
-    drawers: (0, import_fields3.relationship)({ ref: "CashDrawer.yard", many: true, ...staffRead }),
-    staff: (0, import_fields3.relationship)({ ref: "User.yards", many: true, ...staffRead }),
-    ...trackingFields
-  }
-});
-var YardClosure = (0, import_core2.list)({
-  access: {
-    operation: { query: allowAll, create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings }
-  },
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard.closures" }),
-    date: (0, import_fields3.timestamp)({ validation: { isRequired: true } }),
-    reason: (0, import_fields3.text)(),
-    isPartial: (0, import_fields3.checkbox)({ defaultValue: false }),
-    openTime: (0, import_fields3.text)(),
-    closeTime: (0, import_fields3.text)(),
-    ...trackingFields
-  }
-});
-var Scale = (0, import_core2.list)({
-  access: staffList({ create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard.scales" }),
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    kind: choice(["truck", "floor", "bench"], "truck"),
-    apiKeyHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
-    lastReadingWeight: (0, import_fields3.decimal)({ precision: 14, scale: 2, ...commandOnlyFieldText }),
-    lastReadingAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    lastReadingStable: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-var Sequence = (0, import_core2.list)({
-  access: staffList({ read: permissions.canManageSettings, create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    scopeKey: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText, ui: { description: 'Yard id, or "business" for business-wide numbers.' } }),
-    kind: choice(
-      ["inbound_ticket", "outbound_ticket", "invoice", "settlement", "unit_tag", "sales_order", "job", "shipment", "service_request", "receipt", "account"],
-      "inbound_ticket",
-      commandOnlyFieldText
-    ),
-    next: (0, import_fields3.integer)({ defaultValue: 1, validation: { isRequired: true }, ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/catalog.ts
-var import_core3 = require("@keystone-6/core");
-init_access();
-var UNITS = ["lb", "cwt", "net_ton", "gross_ton", "kg", "metric_tonne", "each"];
-var publicOrStaff = (field) => ({ session }) => isStaff(session) ? true : { [field]: { equals: true } };
-var MaterialCategory = (0, import_core3.list)({
-  access: {
-    operation: { query: allowAll, create: permissions.canManageMaterials, update: permissions.canManageMaterials, delete: permissions.canManageMaterials }
-  },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    kind: choice(["ferrous", "non_ferrous", "electronics", "paper", "plastic", "glass", "other"], "non_ferrous"),
-    sortOrder: (0, import_fields3.integer)({ defaultValue: 0 }),
-    image: (0, import_fields3.image)({ storage: "my_images" }),
-    materials: (0, import_fields3.relationship)({ ref: "Material.category", many: true }),
-    ...trackingFields
-  }
-});
-var Material = (0, import_core3.list)({
-  access: {
-    operation: { query: allowAll, create: permissions.canManageMaterials, update: permissions.canManageMaterials, delete: permissions.canManageMaterials },
-    filter: { query: publicOrStaff("isPublic") }
-  },
-  ui: { listView: { initialColumns: ["name", "code", "category", "defaultUnit", "direction", "isPublic"] } },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    category: (0, import_fields3.relationship)({ ref: "MaterialCategory.materials" }),
-    specName: (0, import_fields3.text)(),
-    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    preparationTips: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    image: (0, import_fields3.image)({ storage: "my_images" }),
-    images: (0, import_fields3.json)(),
-    defaultUnit: choice([...UNITS], "lb"),
-    direction: choice(["pay_seller", "charge_customer"], "pay_seller"),
-    isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    acceptsFromPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
-    sortOrder: (0, import_fields3.integer)({ defaultValue: 0 }),
-    minimumWeight: weight(),
-    standardContainerTare: weight(),
-    ...trackingFields
-  }
-});
-var PriceList = (0, import_core3.list)({
-  access: {
-    operation: { query: permissions.canAccessDashboard, create: permissions.canManagePricing, update: permissions.canManagePricing, delete: denyAll }
-  },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    kind: choice(["board", "tier", "contract", "sell"], "board"),
-    yard: (0, import_fields3.relationship)({ ref: "Yard" }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    accounts: (0, import_fields3.relationship)({ ref: "Account.priceList", many: true }),
-    entries: (0, import_fields3.relationship)({ ref: "PriceEntry.priceList", many: true, ui: { itemView: { fieldMode: "read" } } }),
-    ...trackingFields
-  }
-});
-var PriceEntry = (0, import_core3.list)({
-  access: appendOnlyList({ read: permissions.canAccessDashboard }),
-  fields: {
-    priceList: (0, import_fields3.relationship)({ ref: "PriceList.entries", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    unit: choice([...UNITS], "lb", commandOnlyFieldText),
-    unitPrice: unitPrice({ validation: { isRequired: true }, defaultValue: "0", ...commandOnlyFieldText }),
-    unitPriceHigh: unitPrice(commandOnlyFieldText),
-    isPublic: (0, import_fields3.checkbox)({ defaultValue: true, ...commandOnlyFieldText }),
-    effectiveFrom: (0, import_fields3.timestamp)({ validation: { isRequired: true }, defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    effectiveTo: (0, import_fields3.timestamp)(commandOnlyFieldText),
-    publishedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/parties.ts
-var import_core4 = require("@keystone-6/core");
-init_access();
-var sellerStaff = anyOf("canManageSellers", "canManageTickets");
-var accountStaff = permissions.canManageAccounts;
-var Seller = (0, import_core4.list)({
-  access: staffList({ create: sellerStaff, update: sellerStaff, delete: denyAll }),
-  ui: { labelField: "lastName", listView: { initialColumns: ["firstName", "lastName", "phone", "status", "idVerification"] } },
-  fields: {
-    user: (0, import_fields3.relationship)({ ref: "User.sellerProfile", isFilterable: true }),
-    firstName: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    lastName: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    searchName: (0, import_fields3.text)({ ...commandOnlyFieldText, isIndexed: true, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
-    dateOfBirth: (0, import_fields3.timestamp)(),
-    phone: (0, import_fields3.text)({ isIndexed: true }),
-    email: (0, import_fields3.text)(),
-    ...addressFields(),
-    status: status(["active", "flagged", "do_not_buy"], "active"),
-    statusReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    idVerification: status(["unverified", "verified", "expired"], "unverified"),
-    preferredPayout: choice(["cash", "check", "transfer"], "cash"),
-    priceList: (0, import_fields3.relationship)({ ref: "PriceList" }),
-    defaultNonprofit: (0, import_fields3.relationship)({ ref: "Account" }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    identityDocuments: (0, import_fields3.relationship)({ ref: "IdentityDocument.seller", many: true }),
-    vehicles: (0, import_fields3.relationship)({ ref: "Vehicle.seller", many: true }),
-    tickets: (0, import_fields3.relationship)({ ref: "ScaleTicket.seller", many: true, ui: { itemView: { fieldMode: "read" } } }),
-    ...trackingFields
-  },
-  hooks: {
-    resolveInput: ({ resolvedData, item }) => {
-      const first = resolvedData.firstName ?? item?.firstName;
-      const last = resolvedData.lastName ?? item?.lastName;
-      if (resolvedData.firstName !== void 0 || resolvedData.lastName !== void 0) {
-        resolvedData.searchName = `${first || ""} ${last || ""}`.trim().toLowerCase();
-      }
-      return resolvedData;
-    }
-  }
-});
-var IdentityDocument = (0, import_core4.list)({
-  access: staffList({ read: sellerStaff, create: sellerStaff, update: sellerStaff, delete: denyAll }),
-  fields: {
-    seller: (0, import_fields3.relationship)({ ref: "Seller.identityDocuments" }),
-    kind: choice(["drivers_license", "state_id", "passport", "military_id", "other"], "drivers_license"),
-    number: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    numberNormalized: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: true }),
-    issuer: (0, import_fields3.text)(),
-    expiresOn: (0, import_fields3.timestamp)(),
-    frontImage: (0, import_fields3.image)({ storage: "private_images" }),
-    backImage: (0, import_fields3.image)({ storage: "private_images" }),
-    thumbprintImage: (0, import_fields3.image)({ storage: "private_images" }),
-    verifiedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    verifiedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    isCurrent: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  },
-  hooks: {
-    resolveInput: ({ resolvedData }) => {
-      if (typeof resolvedData.number === "string") resolvedData.numberNormalized = resolvedData.number.replace(/[^a-z0-9]/gi, "").toUpperCase();
-      return resolvedData;
-    }
-  }
-});
-var Vehicle = (0, import_core4.list)({
-  access: staffList({ create: sellerStaff, update: sellerStaff, delete: sellerStaff }),
-  ui: { labelField: "plate" },
-  fields: {
-    seller: (0, import_fields3.relationship)({ ref: "Seller.vehicles" }),
-    account: (0, import_fields3.relationship)({ ref: "Account.vehicles" }),
-    plate: (0, import_fields3.text)({ isIndexed: true }),
-    plateRegion: (0, import_fields3.text)(),
-    make: (0, import_fields3.text)(),
-    model: (0, import_fields3.text)(),
-    color: (0, import_fields3.text)(),
-    kind: choice(["car", "pickup", "box_truck", "trailer", "roll_off", "semi", "other"], "pickup"),
-    storedTare: weight(),
-    storedTareExpiresOn: (0, import_fields3.timestamp)(),
-    isRemoved: (0, import_fields3.checkbox)({ defaultValue: false }),
-    ...trackingFields
-  },
-  hooks: {
-    resolveInput: ({ resolvedData }) => {
-      if (typeof resolvedData.plate === "string") resolvedData.plate = resolvedData.plate.replace(/\s+/g, "").toUpperCase();
-      return resolvedData;
-    }
-  }
-});
-var Account = (0, import_core4.list)({
-  access: staffList({ create: accountStaff, update: accountStaff, delete: denyAll }),
-  ui: { listView: { initialColumns: ["name", "accountNumber", "status", "isSupplier", "isBuyer", "isNonprofit"] } },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    legalName: (0, import_fields3.text)(),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    accountNumber: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    status: status(["active", "suspended"], "active"),
-    statusReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    isSupplier: (0, import_fields3.checkbox)({ defaultValue: false }),
-    isBuyer: (0, import_fields3.checkbox)({ defaultValue: false }),
-    isNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
-    taxId: (0, import_fields3.text)(),
-    ein: (0, import_fields3.text)(),
-    billingAddressLine1: (0, import_fields3.text)(),
-    billingAddressLine2: (0, import_fields3.text)(),
-    billingCity: (0, import_fields3.text)(),
-    billingRegion: (0, import_fields3.text)(),
-    billingPostalCode: (0, import_fields3.text)(),
-    billingCountry: (0, import_fields3.text)({ defaultValue: "US" }),
-    billingEmail: (0, import_fields3.text)(),
-    phone: (0, import_fields3.text)(),
-    paymentTerms: choice(["pay_at_scale", "on_account", "prepay", "net"], "pay_at_scale"),
-    netDays: (0, import_fields3.integer)({ defaultValue: 0 }),
-    settlementCycle: choice(["weekly", "semi_monthly", "monthly"], "monthly"),
-    weightBasis: choice(["shipped", "received"], "shipped"),
-    hasCredit: (0, import_fields3.checkbox)({ defaultValue: false }),
-    priceList: (0, import_fields3.relationship)({ ref: "PriceList.accounts" }),
-    nonprofitSummary: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    nonprofitWebsite: (0, import_fields3.text)(),
-    nonprofitLogo: (0, import_fields3.image)({ storage: "my_images" }),
-    isPublicNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
-    contacts: (0, import_fields3.relationship)({ ref: "AccountContact.account", many: true }),
-    sites: (0, import_fields3.relationship)({ ref: "ServiceSite.account", many: true }),
-    documents: (0, import_fields3.relationship)({ ref: "AccountDocument.account", many: true }),
-    vehicles: (0, import_fields3.relationship)({ ref: "Vehicle.account", many: true }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    ...trackingFields
-  }
-});
-var AccountContact = (0, import_core4.list)({
-  access: staffList({ create: accountStaff, update: accountStaff, delete: denyAll }),
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account.contacts" }),
-    user: (0, import_fields3.relationship)({ ref: "User.accountContacts" }),
-    role: choice(["admin", "member", "billing", "driver"], "member"),
-    status: status(["active", "invited", "removed"], "active"),
-    inviteEmail: (0, import_fields3.text)(),
-    inviteTokenHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
-    ...trackingFields
-  }
-});
-var AccountApplication = (0, import_core4.list)({
-  access: staffList({ read: accountStaff, create: denyAll, update: accountStaff, delete: denyAll }),
-  ui: { labelField: "businessName" },
-  fields: {
-    applicant: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    kind: choice(["supplier", "buyer", "nonprofit"], "supplier", commandOnlyFieldText),
-    businessName: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    legalName: (0, import_fields3.text)(),
-    taxId: (0, import_fields3.text)(),
-    ...addressFields(),
-    phone: (0, import_fields3.text)(),
-    email: (0, import_fields3.text)(),
-    materials: (0, import_fields3.json)(),
-    monthlyVolume: (0, import_fields3.text)(),
-    containerNeeds: (0, import_fields3.text)(),
-    message: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    w9: (0, import_fields3.file)({ storage: "private_files" }),
-    status: status(["submitted", "approved", "declined", "withdrawn"], "submitted"),
-    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    decidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var AccountDocument = (0, import_core4.list)({
-  // The portal read `accountDocuments` (C12) uses the plain name; the staff list query is accountDocumentItems.
-  graphql: { plural: "AccountDocumentItems" },
-  access: staffList({ create: anyOf("canManageAccounts", "canManageFinance"), update: anyOf("canManageAccounts", "canManageFinance"), delete: accountStaff }),
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account.documents" }),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket" }),
-    kind: choice(["w9", "licence", "insurance", "contract", "certificate", "other"], "other"),
-    file: (0, import_fields3.file)({ storage: "private_files" }),
-    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    body: (0, import_fields3.text)({ ...commandOnlyFieldText, ui: { ...commandOnlyFieldText.ui, displayMode: "textarea" } }),
-    visibleToAccount: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-var ServiceSite = (0, import_core4.list)({
-  access: staffList({ create: anyOf("canManageAccounts", "canManageDispatch"), update: anyOf("canManageAccounts", "canManageDispatch"), delete: denyAll }),
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account.sites" }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller" }),
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    ...addressFields(),
-    contactName: (0, import_fields3.text)(),
-    contactPhone: (0, import_fields3.text)(),
-    accessNotes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    latitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
-    longitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/tickets.ts
-var import_core5 = require("@keystone-6/core");
-var import_fields4 = require("@keystone-6/core/fields");
-init_access();
-var ticketStaff = anyOf("canManageTickets", "canGradeTickets");
-var Visit = (0, import_core5.list)({
-  access: staffList({ read: anyOf("canManageTickets", "canManageSellers"), create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
-  ui: { labelField: "code" },
-  fields: {
-    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    plannedDate: (0, import_fields3.timestamp)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    vehicle: (0, import_fields3.relationship)({ ref: "Vehicle", ...commandOnlyFieldText }),
-    expectedItems: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    donatePercent: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
-    nonprofit: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
-    code: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    status: status(["booked", "arrived", "cancelled", "expired"], "booked"),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.visit", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var ScaleTicket = (0, import_core5.list)({
-  access: staffList({
-    read: permissions.canAccessDashboard,
-    create: denyAll,
-    update: ticketStaff,
-    // notes only; every other field is command-owned
-    delete: denyAll,
-    yard: "yard"
-  }),
-  ui: {
-    labelField: "lookupCode",
-    listView: { initialColumns: ["displayNumber", "yard", "direction", "status", "seller", "account", "totalCents", "completedAt"] }
-  },
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    direction: choice(["inbound", "outbound"], "inbound", commandOnlyFieldText),
-    number: (0, import_fields3.integer)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    displayNumber: (0, import_fields4.virtual)({
-      field: import_core5.graphql.field({
-        type: import_core5.graphql.String,
-        async resolve(item, _args, context) {
-          const yard = item.yardId ? await context.sudo().db.Yard.findOne({ where: { id: item.yardId } }) : null;
-          return formatTicketNumber(String(yard?.code || "YARD"), item.direction, item.number);
-        }
-      })
-    }),
-    status: status(["open", "completed", "settled", "voided"], "open"),
-    seller: (0, import_fields3.relationship)({ ref: "Seller.tickets", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
-    vehicle: (0, import_fields3.relationship)({ ref: "Vehicle", ...commandOnlyFieldText }),
-    vehiclePlate: (0, import_fields3.text)({ ...commandOnlyFieldText, isIndexed: true }),
-    vehiclePlateRegion: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    vehicleDescription: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    visit: (0, import_fields3.relationship)({ ref: "Visit.ticket", ...commandOnlyFieldText }),
-    job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
-    container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
-    shipment: (0, import_fields3.relationship)({ ref: "Shipment.ticket", ...commandOnlyFieldText }),
-    adjusts: (0, import_fields3.relationship)({ ref: "ScaleTicket.adjustments", ...commandOnlyFieldText }),
-    adjustments: (0, import_fields3.relationship)({ ref: "ScaleTicket.adjusts", many: true, ...commandOnlyFieldText }),
-    isAdjustment: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    paymentMode: choice(["pay_now", "on_account", "donation_only", "customer_pays"], "pay_now", commandOnlyFieldText),
-    lines: (0, import_fields3.relationship)({ ref: "TicketLine.ticket", many: true, ...commandOnlyFieldText }),
-    weighEvents: (0, import_fields3.relationship)({ ref: "WeighEvent.ticket", many: true, ...commandOnlyFieldText }),
-    attachments: (0, import_fields3.relationship)({ ref: "TicketAttachment.ticket", many: true, ...commandOnlyFieldText }),
-    fees: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    materialTotalCents: commandCents(),
-    feeTotalCents: commandCents(),
-    taxCents: commandCents(),
-    totalCents: commandCents(),
-    collectedCents: commandCents(),
-    donatePercent: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
-    nonprofit: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
-    complianceSnapshot: commandJson(),
-    overrideReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    overrideBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    lookupCode: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    certificateRequested: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    openedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    completedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    completedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    settledAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    voidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    voidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    payouts: (0, import_fields3.relationship)({ ref: "Payout.ticket", many: true, ...commandOnlyFieldText }),
-    holdTags: (0, import_fields3.relationship)({ ref: "HoldTag.ticket", many: true, ...commandOnlyFieldText }),
-    settlement: (0, import_fields3.relationship)({ ref: "Settlement.tickets", ...commandOnlyFieldText }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    ...trackingFields
-  }
-});
-function formatTicketNumber(yardCode, direction, number) {
-  return `${yardCode}-${direction === "outbound" ? "O" : "I"}-${String(number ?? 0).padStart(6, "0")}`;
-}
-var TicketLine = (0, import_core5.list)({
-  access: staffList({ create: denyAll, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
-  ui: { labelField: "materialName" },
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.lines", ...commandOnlyFieldText }),
-    sortOrder: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    materialName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    direction: choice(["pay_seller", "charge_customer"], "pay_seller", commandOnlyFieldText),
-    grossWeight: commandWeight(),
-    tareWeight: commandWeight(),
-    netWeight: commandWeight(),
-    deductionWeight: weight({ ...commandOnlyFieldText }),
-    deductionPercent: weight({ ...commandOnlyFieldText }),
-    deductionReason: choice(["dirt", "moisture", "plastic", "attachments", "oil", "other"], void 0, commandOnlyFieldText),
-    payWeight: commandWeight(),
-    quantity: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    unit: choice([...UNITS], "lb", commandOnlyFieldText),
-    unitPrice: unitPrice({ ...commandOnlyFieldText }),
-    priceSource: choice(["contract", "price_list", "board", "override"], void 0, commandOnlyFieldText),
-    priceEntry: (0, import_fields3.relationship)({ ref: "PriceEntry", ...commandOnlyFieldText }),
-    overrideBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    overrideReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    restriction: (0, import_fields3.relationship)({ ref: "MaterialRestriction", ...commandOnlyFieldText }),
-    documents: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    payout: (0, import_fields3.relationship)({ ref: "Payout.lines", ...commandOnlyFieldText }),
-    inventoryUnit: (0, import_fields3.relationship)({ ref: "InventoryUnit", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var WeighEvent = (0, import_core5.list)({
-  access: appendOnlyList({ yard: "ticket.yard" }),
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.weighEvents", ...commandOnlyFieldText }),
-    line: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
-    scale: (0, import_fields3.relationship)({ ref: "Scale", ...commandOnlyFieldText }),
-    kind: choice(["gross", "tare", "sequential"], "gross", commandOnlyFieldText),
-    weight: commandWeight(),
-    captureMethod: choice(["scale", "manual"], "manual", commandOnlyFieldText),
-    capturedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    capturedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    photo: (0, import_fields3.image)({ storage: "private_images", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var TicketAttachment = (0, import_core5.list)({
-  access: {
-    ...staffList({ create: ticketStaff, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
-    item: {
-      create: async ({ inputData, context }) => {
-        const ticketId = inputData?.ticket?.connect?.id;
-        if (!ticketId) return false;
-        const ticket = await context.sudo().db.ScaleTicket.findOne({ where: { id: ticketId } });
-        return ticket?.status === "open";
-      }
-    }
-  },
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.attachments" }),
-    line: (0, import_fields3.relationship)({ ref: "TicketLine" }),
-    kind: choice(["seller_photo", "material_photo", "vehicle_photo", "signature", "thumbprint", "ownership_document", "bol", "other"], "material_photo"),
-    image: (0, import_fields3.image)({ storage: "private_images" }),
-    file: (0, import_fields3.file)({ storage: "private_files" }),
-    signedName: (0, import_fields3.text)(),
-    capturedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    capturedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    ...trackingFields
-  },
-  hooks: {
-    resolveInput: ({ resolvedData, context, operation }) => {
-      if (operation === "create" && context.session?.itemId) resolvedData.capturedBy = { connect: { id: context.session.itemId } };
-      return resolvedData;
-    }
-  }
-});
-
-// features/keystone/models/money.ts
-var import_core6 = require("@keystone-6/core");
-init_access();
-var cashStaff = anyOf("canPaySellers", "canManageCashDrawers");
-var financeStaff = permissions.canManageFinance;
-var Payout = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canPaySellers", "canManageFinance", "canManageTickets", "canViewReports"), create: denyAll, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.payouts", ...commandOnlyFieldText }),
-    lines: (0, import_fields3.relationship)({ ref: "TicketLine.payout", many: true, ...commandOnlyFieldText }),
-    settlement: (0, import_fields3.relationship)({ ref: "Settlement", ...commandOnlyFieldText }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    status: status(["pending", "held", "ready", "paid", "cancelled", "returned"], "pending"),
-    allowedMethods: commandJson({ defaultValue: ["cash", "check", "transfer"] }),
-    method: choice(["cash", "check", "transfer"], void 0, commandOnlyFieldText),
-    releaseAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    checkNumber: (0, import_fields3.text)({ ...commandOnlyFieldText, db: { isNullable: true } }),
-    bankAccountLabel: (0, import_fields3.text)({ ...commandOnlyFieldText, db: { isNullable: true } }),
-    transferReference: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    mailToAddress: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    paidBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    paidAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    drawerSession: (0, import_fields3.relationship)({ ref: "CashDrawerSession", ...commandOnlyFieldText }),
-    replaces: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
-    returnReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    cancelReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    idempotencyKeyHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
-    ...trackingFields
-  }
-});
-var CashDrawer = (0, import_core6.list)({
-  access: staffList({ create: permissions.canManageSettings, update: permissions.canManageSettings, delete: denyAll, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard.drawers" }),
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    sessions: (0, import_fields3.relationship)({ ref: "CashDrawerSession.drawer", many: true, ui: { itemView: { fieldMode: "read" } } }),
-    ...trackingFields
-  }
-});
-var CashDrawerSession = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canPaySellers", "canManageCashDrawers", "canApproveVariances", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll, yard: "drawer.yard" }),
-  fields: {
-    drawer: (0, import_fields3.relationship)({ ref: "CashDrawer.sessions", ...commandOnlyFieldText }),
-    cashier: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    status: status(["open", "counting", "closed"], "open"),
-    openingFloatCents: commandCents(),
-    expectedCents: commandCents(),
-    countedCents: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    varianceCents: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    openedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    closedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    approvedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    approvalNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    events: (0, import_fields3.relationship)({ ref: "CashDrawerEvent.session", many: true, ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var CashDrawerEvent = (0, import_core6.list)({
-  access: appendOnlyList({ read: cashStaff, yard: "session.drawer.yard" }),
-  fields: {
-    session: (0, import_fields3.relationship)({ ref: "CashDrawerSession.events", ...commandOnlyFieldText }),
-    kind: choice(["open", "payout", "collect", "add", "drop"], "add", commandOnlyFieldText),
-    amountCents: commandCents(),
-    payout: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
-    note: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
-    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var AccountCharge = (0, import_core6.list)({
-  // The plain `accountCharges` query is the customer portal's (§8.3 C9); the list keeps its own name.
-  graphql: { plural: "AccountChargeItems" },
-  access: staffList({ read: anyOf("canManageFinance", "canManageAccounts", "canManageDispatch"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    kind: choice(["delivery", "haul", "rental", "dry_run", "processing", "other"], "other", commandOnlyFieldText),
-    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
-    container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
-    serviceDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    settlement: (0, import_fields3.relationship)({ ref: "Settlement.charges", ...commandOnlyFieldText }),
-    invoiceLine: (0, import_fields3.relationship)({ ref: "InvoiceLine", ...commandOnlyFieldText }),
-    status: status(["open", "settled", "invoiced", "waived"], "open"),
-    ...trackingFields
-  }
-});
-var Settlement = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageFinance", "canManageAccounts"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    status: status(["draft", "approved", "paid", "void"], "draft"),
-    periodStart: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    periodEnd: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    tickets: (0, import_fields3.relationship)({ ref: "ScaleTicket.settlement", many: true, ...commandOnlyFieldText }),
-    charges: (0, import_fields3.relationship)({ ref: "AccountCharge.settlement", many: true, ...commandOnlyFieldText }),
-    donations: (0, import_fields3.relationship)({ ref: "Donation.settlement", many: true, ...commandOnlyFieldText }),
-    ticketTotalCents: commandCents(),
-    chargeTotalCents: commandCents(),
-    donationTotalCents: commandCents(),
-    netCents: commandCents(),
-    payout: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
-    approvedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    approvedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    paidAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Invoice = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageFinance", "canManageSales", "canManageAccounts", "canManageDispatch"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
-    kind: choice(["sale", "settlement_balance", "service", "fee_ticket"], "sale", commandOnlyFieldText),
-    status: status(["open", "partially_paid", "paid", "void"], "open"),
-    lines: (0, import_fields3.relationship)({ ref: "InvoiceLine.invoice", many: true, ...commandOnlyFieldText }),
-    subtotalCents: commandCents(),
-    taxCents: commandCents(),
-    totalCents: commandCents(),
-    paidCents: commandCents(),
-    refundedCents: commandCents(),
-    dueOn: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
-    settlement: (0, import_fields3.relationship)({ ref: "Settlement", ...commandOnlyFieldText }),
-    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest", ...commandOnlyFieldText }),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
-    payments: (0, import_fields3.relationship)({ ref: "Payment.invoice", many: true, ...commandOnlyFieldText }),
-    voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var InvoiceLine = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageFinance", "canManageSales", "canManageAccounts"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice.lines", ...commandOnlyFieldText }),
-    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    weight: weight({ ...commandOnlyFieldText }),
-    unit: choice([...UNITS], void 0, commandOnlyFieldText),
-    unitPrice: unitPrice({ ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    kind: choice(["material", "freight", "fee", "adjustment", "credit"], "material", commandOnlyFieldText),
-    claim: (0, import_fields3.relationship)({ ref: "Claim", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Claim = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    openedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    kind: choice(["short_weight", "contamination", "wrong_grade", "damage", "other"], "other", commandOnlyFieldText),
-    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    claimedCents: commandCents(),
-    status: status(["open", "accepted", "rejected", "withdrawn"], "open"),
-    creditCents: commandCents(),
-    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    decidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var PaymentProvider = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageSettings", "canManageFinance"), create: permissions.canManageSettings, update: permissions.canManageSettings, delete: denyAll }),
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    isInstalled: (0, import_fields3.checkbox)({ defaultValue: true }),
-    credentials: (0, import_fields3.json)({ ...serverOnlyField }),
-    metadata: (0, import_fields3.json)(),
-    ...trackingFields
-  }
-});
-var PaymentSession = (0, import_core6.list)({
-  access: staffList({ read: anyOf("canManageFinance", "canPaySellers"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    provider: (0, import_fields3.relationship)({ ref: "PaymentProvider", ...commandOnlyFieldText }),
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
-    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest.paymentSession", ...commandOnlyFieldText }),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
-    payer: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    currencyCode: (0, import_fields3.text)({ defaultValue: "USD", ...commandOnlyFieldText }),
-    status: status(["pending", "requires_action", "authorized", "captured", "failed", "cancelled", "refunded", "partially_refunded"], "pending"),
-    providerPaymentId: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    clientSecret: (0, import_fields3.text)({ ...serverOnlyField }),
-    idempotencyKeyHash: (0, import_fields3.text)({ isIndexed: "unique", ...serverOnlyField, db: { isNullable: true } }),
-    capturedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    capturedCents: commandCents(),
-    refundedCents: commandCents(),
-    expiresAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    metadata: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Payment = (0, import_core6.list)({
-  access: staffList({ read: permissions.canManageFinance, create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice.payments", ...commandOnlyFieldText }),
-    session: (0, import_fields3.relationship)({ ref: "PaymentSession", ...commandOnlyFieldText }),
-    method: choice(["card", "wire", "ach", "check", "cash"], "card", commandOnlyFieldText),
-    amountCents: commandCents(),
-    reference: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    receivedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    recordedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    status: status(["succeeded", "reversed"], "succeeded"),
-    refundedCents: commandCents(),
-    ...trackingFields
-  }
-});
-var Refund = (0, import_core6.list)({
-  access: staffList({ read: permissions.canManageFinance, create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    payment: (0, import_fields3.relationship)({ ref: "Payment", ...commandOnlyFieldText }),
-    session: (0, import_fields3.relationship)({ ref: "PaymentSession", ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    status: status(["pending", "succeeded", "failed"], "pending"),
-    providerRefundId: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    failureMessage: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    claim: (0, import_fields3.relationship)({ ref: "Claim", ...commandOnlyFieldText }),
-    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest", ...commandOnlyFieldText }),
-    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    idempotencyKeyHash: (0, import_fields3.text)({ isIndexed: "unique", ...serverOnlyField, db: { isNullable: true } }),
-    ...trackingFields
-  }
-});
-var PaymentWebhookEvent = (0, import_core6.list)({
-  access: appendOnlyList({ read: permissions.canManageFinance }),
-  fields: {
-    provider: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    providerEventId: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
-    type: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    payloadHash: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    processedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    result: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/inventory.ts
-var import_core7 = require("@keystone-6/core");
-var import_fields5 = require("@keystone-6/core/fields");
-var import_decimal = require("decimal.js");
-init_access();
-var invRead = anyOf("canManageInventory", "canGradeTickets", "canManageSales", "canViewReports");
-var costRead = { access: { read: anyOf("canManageInventory", "canManageSales", "canManageFinance", "canViewReports") } };
-var InventoryBalance = (0, import_core7.list)({
-  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    onHandWeight: commandWeight(),
-    reservedWeight: commandWeight(),
-    heldWeight: commandWeight(),
-    totalCostCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
-    availableWeight: (0, import_fields5.virtual)({
-      field: import_core7.graphql.field({
-        type: import_core7.graphql.String,
-        resolve(item) {
-          return new import_decimal.Decimal(String(item.onHandWeight ?? 0)).minus(String(item.reservedWeight ?? 0)).minus(String(item.heldWeight ?? 0)).toFixed(2);
-        }
-      })
-    }),
-    averageCostPerUnit: (0, import_fields5.virtual)({
-      ...costRead,
-      field: import_core7.graphql.field({
-        type: import_core7.graphql.String,
-        resolve(item) {
-          const onHand = new import_decimal.Decimal(String(item.onHandWeight ?? 0));
-          if (onHand.lte(0)) return "0";
-          return new import_decimal.Decimal(item.totalCostCents ?? 0).div(onHand).toFixed(5);
-        }
-      })
-    }),
-    ...trackingFields
-  }
-});
-var InventoryMovement = (0, import_core7.list)({
-  access: appendOnlyList({ read: invRead, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    kind: choice(["receive", "ship", "regrade_out", "regrade_in", "process_in", "process_out", "transfer_out", "transfer_in", "adjust", "reverse", "hold", "release"], "receive", commandOnlyFieldText),
-    weightDelta: commandWeight(),
-    costDeltaCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
-    weightAfter: commandWeight(),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
-    ticketLine: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
-    processingRun: (0, import_fields3.relationship)({ ref: "ProcessingRun", ...commandOnlyFieldText }),
-    transfer: (0, import_fields3.relationship)({ ref: "YardTransfer", ...commandOnlyFieldText }),
-    unit: (0, import_fields3.relationship)({ ref: "InventoryUnit", ...commandOnlyFieldText }),
-    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    needsReview: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    reviewedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    reviewedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
-    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var InventoryUnit = (0, import_core7.list)({
-  access: staffList({ read: invRead, create: denyAll, update: permissions.canManageInventory, delete: denyAll, yard: "yard" }),
-  ui: { labelField: "tagNumber" },
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    tagNumber: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    form: choice(["bale", "box", "gaylord", "drum", "pallet", "bundle"], "bale", commandOnlyFieldText),
-    weight: commandWeight(),
-    location: (0, import_fields3.text)(),
-    status: status(["available", "held", "allocated", "shipped", "consumed"], "available"),
-    costCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
-    shipment: (0, import_fields3.relationship)({ ref: "Shipment.units", ...commandOnlyFieldText }),
-    listing: (0, import_fields3.relationship)({ ref: "Listing.units", ...commandOnlyFieldText }),
-    transfer: (0, import_fields3.relationship)({ ref: "YardTransfer.units", ...commandOnlyFieldText }),
-    photo: (0, import_fields3.image)({ storage: "my_images" }),
-    createdFromRun: (0, import_fields3.relationship)({ ref: "ProcessingRun", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var ProcessingRun = (0, import_core7.list)({
-  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    kind: choice(["bale", "shear", "shred", "strip", "sort", "torch", "other"], "other", commandOnlyFieldText),
-    status: status(["draft", "posted", "void"], "draft"),
-    inputs: commandJson({ defaultValue: [] }),
-    outputs: commandJson({ defaultValue: [] }),
-    lossWeight: commandWeight(),
-    processingCostCents: commandCents(),
-    operator: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    postedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    ...trackingFields
-  }
-});
-var YardTransfer = (0, import_core7.list)({
-  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: ["fromYard", "toYard"] }),
-  fields: {
-    fromYard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    toYard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    status: status(["draft", "in_transit", "received", "cancelled"], "draft"),
-    lines: commandJson({ defaultValue: [] }),
-    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.transfer", many: true, ...commandOnlyFieldText }),
-    sentAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    receivedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    sentBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    receivedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Listing = (0, import_core7.list)({
-  access: staffList({ read: permissions.canAccessDashboard, create: denyAll, update: permissions.canManageSales, delete: denyAll, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    form: choice(["bale", "loose", "box", "gaylord", "drum", "pallet", "bundle"], "loose"),
-    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    photos: (0, import_fields3.json)({ defaultValue: [] }),
-    estimatedWeight: weight(),
-    availableWeight: commandWeight(),
-    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.listing", many: true, ...commandOnlyFieldText }),
-    askUnitPrice: unitPrice(),
-    unit: choice([...UNITS], "lb"),
-    allowOffers: (0, import_fields3.checkbox)({ defaultValue: true }),
-    buyNow: (0, import_fields3.checkbox)({ defaultValue: false }),
-    minimumWeight: weight(),
-    terms: choice(["fob_yard", "delivered"], "fob_yard"),
-    closesAt: (0, import_fields3.timestamp)(),
-    status: status(["draft", "open", "paused", "sold_out", "closed"], "draft"),
-    offers: (0, import_fields3.relationship)({ ref: "Offer.listing", many: true, ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Offer = (0, import_core7.list)({
-  access: staffList({ read: permissions.canManageSales, create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    listing: (0, import_fields3.relationship)({ ref: "Listing.offers", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    contact: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    weight: commandWeight(),
-    unitPrice: unitPrice({ ...commandOnlyFieldText }),
-    unit: choice([...UNITS], "lb", commandOnlyFieldText),
-    pickupFrom: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    pickupTo: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    message: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    status: status(["submitted", "countered", "accepted", "declined", "withdrawn", "expired"], "submitted"),
-    counterUnitPrice: unitPrice({ ...commandOnlyFieldText }),
-    counterWeight: weight({ ...commandOnlyFieldText }),
-    counterMessage: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    expiresAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    salesOrder: (0, import_fields3.relationship)({ ref: "SalesOrder.offer", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var SalesOrder = (0, import_core7.list)({
-  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: permissions.canManageSales, delete: denyAll, yard: "yard" }),
-  fields: {
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    status: status(["draft", "confirmed", "in_fulfilment", "fulfilled", "closed", "cancelled"], "draft"),
-    terms: choice(["fob_yard", "delivered"], "fob_yard", commandOnlyFieldText),
-    paymentTerms: choice(["prepay", "net"], "net", commandOnlyFieldText),
-    netDays: (0, import_fields3.integer)({ defaultValue: 30, ...commandOnlyFieldText }),
-    weightBasis: choice(["shipped", "received"], "shipped", commandOnlyFieldText),
-    shipFrom: (0, import_fields3.text)(),
-    shipTo: (0, import_fields3.text)(),
-    shipWindowStart: (0, import_fields3.timestamp)(),
-    shipWindowEnd: (0, import_fields3.timestamp)(),
-    lines: (0, import_fields3.relationship)({ ref: "SalesOrderLine.order", many: true, ...commandOnlyFieldText }),
-    shipments: (0, import_fields3.relationship)({ ref: "Shipment.order", many: true, ...commandOnlyFieldText }),
-    offer: (0, import_fields3.relationship)({ ref: "Offer.salesOrder", ...commandOnlyFieldText }),
-    buyerReference: (0, import_fields3.text)(),
-    cancelReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    ...trackingFields
-  }
-});
-var SalesOrderLine = (0, import_core7.list)({
-  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    order: (0, import_fields3.relationship)({ ref: "SalesOrder.lines", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    materialName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    weight: commandWeight(),
-    tolerancePercent: weight({ defaultValue: "5", ...commandOnlyFieldText }),
-    unit: choice([...UNITS], "lb", commandOnlyFieldText),
-    unitPrice: unitPrice({ ...commandOnlyFieldText }),
-    shippedWeight: commandWeight(),
-    reservedWeight: commandWeight(),
-    listing: (0, import_fields3.relationship)({ ref: "Listing", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Shipment = (0, import_core7.list)({
-  access: staffList({ read: anyOf("canManageSales", "canManageTickets", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    order: (0, import_fields3.relationship)({ ref: "SalesOrder.shipments", ...commandOnlyFieldText }),
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    status: status(["scheduled", "loading", "loaded", "released", "delivered", "reconciled", "cancelled"], "scheduled"),
-    carrier: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    driverName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    truckPlate: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    trailerNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    sealNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    bolNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    scheduledFor: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.shipment", ...commandOnlyFieldText }),
-    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.shipment", many: true, ...commandOnlyFieldText }),
-    lines: commandJson({ defaultValue: [] }),
-    shippedWeight: commandWeight(),
-    receivedWeight: weight({ ...commandOnlyFieldText }),
-    receivedGradeNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    freightCents: commandCents(),
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
-    job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
-    releasedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    deliveredAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/dispatch.ts
-var import_core8 = require("@keystone-6/core");
-var import_fields6 = require("@keystone-6/core/fields");
-init_access();
-var dispatchStaff = permissions.canManageDispatch;
-var ContainerType = (0, import_core8.list)({
-  access: {
-    operation: { query: allowAll, create: dispatchStaff, update: dispatchStaff, delete: denyAll },
-    filter: { query: ({ session }) => isStaff(session) ? true : { isPublic: { equals: true } } }
-  },
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    kind: choice(["roll_off", "lugger", "hopper", "gaylord", "drum", "trailer"], "roll_off"),
-    capacityLabel: (0, import_fields3.text)(),
-    dimensions: (0, import_fields3.text)(),
-    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    image: (0, import_fields3.image)({ storage: "my_images" }),
-    suitableFor: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    deliveryFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    haulFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    rentalFeePerDayCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    freeRentalDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    dryRunFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-var Container = (0, import_core8.list)({
-  access: staffList({ create: dispatchStaff, update: dispatchStaff, delete: denyAll, yard: "homeYard" }),
-  ui: { labelField: "number" },
-  fields: {
-    number: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    type: (0, import_fields3.relationship)({ ref: "ContainerType" }),
-    homeYard: (0, import_fields3.relationship)({ ref: "Yard" }),
-    status: status(["in_yard", "assigned", "in_transit", "at_customer", "maintenance", "retired"], "in_yard"),
-    tareWeight: weight(),
-    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    placedOn: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    rentalChargedThrough: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    currentMaterial: (0, import_fields3.relationship)({ ref: "Material" }),
-    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    daysOnSite: (0, import_fields6.virtual)({
-      field: import_core8.graphql.field({
-        type: import_core8.graphql.Int,
-        resolve(item) {
-          if (item.status !== "at_customer" || !item.placedOn) return null;
-          return Math.max(0, Math.floor((Date.now() - new Date(item.placedOn).getTime()) / 864e5));
-        }
-      })
-    }),
-    ...trackingFields
-  }
-});
-var ServiceRequest = (0, import_core8.list)({
-  access: staffList({ read: anyOf("canManageDispatch", "canManageAccounts", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
-    requestedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
-    kind: choice(["deliver", "swap", "pickup", "remove", "live_load", "public_pickup"], "deliver", commandOnlyFieldText),
-    containerType: (0, import_fields3.relationship)({ ref: "ContainerType", ...commandOnlyFieldText }),
-    container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    itemsDescription: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    preferredDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    preferredWindow: choice(["morning", "afternoon", "any"], "any", commandOnlyFieldText),
-    accessNotes: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    status: status(["requested", "awaiting_payment", "approved", "scheduled", "completed", "declined", "cancelled"], "requested"),
-    feeCents: commandCents(),
-    quoteNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    quoteAcceptedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    chargeToAccount: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    paymentSession: (0, import_fields3.relationship)({ ref: "PaymentSession.serviceRequest", ...commandOnlyFieldText }),
-    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
-    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    job: (0, import_fields3.relationship)({ ref: "DispatchJob.request", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var Truck = (0, import_core8.list)({
-  access: staffList({ create: dispatchStaff, update: dispatchStaff, delete: denyAll, yard: "yard" }),
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    plate: (0, import_fields3.text)(),
-    kind: choice(["roll_off", "lugger", "flatbed", "box", "tractor"], "roll_off"),
-    yard: (0, import_fields3.relationship)({ ref: "Yard" }),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-var DispatchJob = (0, import_core8.list)({
-  access: {
-    operation: { query: anyOf("canManageDispatch", "canDriveJobs", "canManageTickets"), create: denyAll, update: denyAll, delete: denyAll },
-    filter: {
-      query: ({ session }) => {
-        if (!isStaff(session)) return false;
-        const role = session.data.role || {};
-        if (role.canManageDispatch || role.canManageTickets || role.canManageSettings) return true;
-        return { driver: { id: { equals: session.itemId } } };
-      }
-    }
-  },
-  fields: {
-    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    request: (0, import_fields3.relationship)({ ref: "ServiceRequest.job", ...commandOnlyFieldText }),
-    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
-    kind: choice(["deliver", "swap", "pickup", "remove", "live_load", "public_pickup", "deliver_to_buyer"], "deliver", commandOnlyFieldText),
-    status: status(["planned", "assigned", "en_route", "on_site", "completed", "failed", "cancelled"], "planned"),
-    scheduledDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    sequence: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
-    driver: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    truck: (0, import_fields3.relationship)({ ref: "Truck", ...commandOnlyFieldText }),
-    dropContainer: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
-    pickContainer: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
-    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
-    startedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    arrivedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    completedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    signedName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    failureReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    driverNotes: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var DonationCampaign = (0, import_core8.list)({
-  access: {
-    operation: { query: allowAll, create: anyOf("canManageAccounts", "canManageFinance"), update: anyOf("canManageAccounts", "canManageFinance"), delete: denyAll },
-    filter: { query: ({ session }) => isStaff(session) ? true : { isPublic: { equals: true }, status: { equals: "active" } } }
-  },
-  fields: {
-    account: (0, import_fields3.relationship)({ ref: "Account" }),
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
-    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    image: (0, import_fields3.image)({ storage: "my_images" }),
-    goalWeight: weight(),
-    goalCents: (0, import_fields3.integer)(),
-    startsOn: (0, import_fields3.timestamp)(),
-    endsOn: (0, import_fields3.timestamp)(),
-    isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
-    status: choice(["draft", "active", "ended"], "draft"),
-    raisedCents: (0, import_fields6.virtual)({
-      field: import_core8.graphql.field({
-        type: import_core8.graphql.Int,
-        async resolve(item, _a, context) {
-          const rows = await context.sudo().prisma.donation.aggregate({ where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } }, _sum: { amountCents: true } });
-          return rows._sum.amountCents || 0;
-        }
-      })
-    }),
-    raisedWeight: (0, import_fields6.virtual)({
-      field: import_core8.graphql.field({
-        type: import_core8.graphql.String,
-        async resolve(item, _a, context) {
-          const rows = await context.sudo().prisma.donation.aggregate({ where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } }, _sum: { weight: true } });
-          return String(rows._sum.weight || "0");
-        }
-      })
-    }),
-    donorCount: (0, import_fields6.virtual)({
-      field: import_core8.graphql.field({
-        type: import_core8.graphql.Int,
-        async resolve(item, _a, context) {
-          const rows = await context.sudo().prisma.donation.groupBy({ by: ["sellerId"], where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } } });
-          return rows.length;
-        }
-      })
-    }),
-    ...trackingFields
-  }
-});
-var Donation = (0, import_core8.list)({
-  access: staffList({ read: anyOf("canManageAccounts", "canManageFinance", "canManageTickets", "canViewReports"), create: denyAll, update: denyAll, delete: denyAll }),
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
-    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
-    campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
-    amountCents: commandCents(),
-    weight: weight({ ...commandOnlyFieldText }),
-    itemsSummary: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
-    kind: choice(["payout_donation", "goods_donation"], "payout_donation", commandOnlyFieldText),
-    status: status(["pledged", "credited", "disbursed", "cancelled"], "pledged"),
-    receiptNumber: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
-    receiptIssuedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    goodsOrServicesProvided: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    showDonorName: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
-    settlement: (0, import_fields3.relationship)({ ref: "Settlement.donations", ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/compliance.ts
-var import_core9 = require("@keystone-6/core");
-init_access();
-var complianceStaff = permissions.canManageCompliance;
-var rulesEditors = anyOf("canManageCompliance", "canManageSettings");
-var RulesProfile = (0, import_core9.list)({
-  access: staffList({ create: rulesEditors, update: rulesEditors, delete: denyAll }),
-  fields: {
-    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    region: (0, import_fields3.text)(),
-    template: choice(["general", "ohio", "florida", "custom"], "general"),
-    requireGovernmentId: (0, import_fields3.checkbox)({ defaultValue: true }),
-    requireIdPhoto: (0, import_fields3.checkbox)({ defaultValue: true }),
-    requireSellerPhoto: (0, import_fields3.checkbox)({ defaultValue: false }),
-    requireMaterialPhoto: (0, import_fields3.checkbox)({ defaultValue: true }),
-    requireVehiclePlate: (0, import_fields3.checkbox)({ defaultValue: true }),
-    requireSignature: (0, import_fields3.checkbox)({ defaultValue: true }),
-    requireThumbprint: (0, import_fields3.checkbox)({ defaultValue: false }),
-    minimumSellerAge: (0, import_fields3.integer)({ defaultValue: 18, validation: { isRequired: true } }),
-    cashLimitPerTicketCents: (0, import_fields3.integer)(),
-    cashLimitPerDayCents: (0, import_fields3.integer)(),
-    cashRounding: choice(["none", "nickel_up"], "none"),
-    defaultPaymentHoldDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    defaultMaterialHoldDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
-    allowEarlyRelease: (0, import_fields3.checkbox)({ defaultValue: false }),
-    retentionDays: (0, import_fields3.integer)({ defaultValue: 730, validation: { isRequired: true } }),
-    dailyReport: (0, import_fields3.checkbox)({ defaultValue: false }),
-    reportDueTime: (0, import_fields3.text)(),
-    reportOmitsPrice: (0, import_fields3.checkbox)({ defaultValue: false }),
-    ownershipStatement: (0, import_fields3.text)({
-      ui: { displayMode: "textarea" },
-      defaultValue: "I am the lawful owner of the material sold on this ticket, or I am authorised by the owner to sell it."
-    }),
-    restrictions: (0, import_fields3.relationship)({ ref: "MaterialRestriction.profile", many: true }),
-    ...trackingFields
-  }
-});
-var MaterialRestriction = (0, import_core9.list)({
-  access: staffList({ create: rulesEditors, update: rulesEditors, delete: rulesEditors }),
-  fields: {
-    profile: (0, import_fields3.relationship)({ ref: "RulesProfile.restrictions" }),
-    material: (0, import_fields3.relationship)({ ref: "Material" }),
-    category: (0, import_fields3.relationship)({ ref: "MaterialCategory" }),
-    label: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    kind: choice(["prohibited", "proof_of_ownership", "commercial_only", "payment_rule"], "payment_rule"),
-    requiredDocuments: (0, import_fields3.json)({ defaultValue: [] }),
-    forbidCash: (0, import_fields3.checkbox)({ defaultValue: false }),
-    allowedMethods: (0, import_fields3.json)(),
-    paymentHoldDays: (0, import_fields3.integer)({ defaultValue: 0 }),
-    materialHoldDays: (0, import_fields3.integer)({ defaultValue: 0 }),
-    mailCheckOnly: (0, import_fields3.checkbox)({ defaultValue: false }),
-    publicNote: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    ...trackingFields
-  }
-});
-var HoldTag = (0, import_core9.list)({
-  access: staffList({ read: anyOf("canManageCompliance", "canManageInventory", "canManageTickets", "canPaySellers"), create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
-  fields: {
-    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.holdTags", ...commandOnlyFieldText }),
-    line: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
-    weight: commandWeight(),
-    kind: choice(["material", "police"], "material", commandOnlyFieldText),
-    status: status(["held", "released", "police_hold", "seized", "cancelled"], "held"),
-    releaseAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    releasedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    releasedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    releaseReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    caseNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    agency: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var DoNotBuyEntry = (0, import_core9.list)({
-  access: staffList({ read: anyOf("canManageCompliance", "canManageTickets", "canManageSellers"), create: complianceStaff, update: complianceStaff, delete: denyAll }),
-  ui: { labelField: "lastName" },
-  fields: {
-    firstName: (0, import_fields3.text)(),
-    lastName: (0, import_fields3.text)(),
-    nameNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
-    dateOfBirth: (0, import_fields3.timestamp)(),
-    idNumber: (0, import_fields3.text)(),
-    idNumberNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
-    plate: (0, import_fields3.text)(),
-    plateNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
-    source: choice(["yard", "court", "state_list", "law_enforcement"], "yard"),
-    reason: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    expiresOn: (0, import_fields3.timestamp)(),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    seller: (0, import_fields3.relationship)({ ref: "Seller" }),
-    addedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    ...trackingFields
-  },
-  hooks: {
-    resolveInput: ({ resolvedData, item, context, operation }) => {
-      const first = resolvedData.firstName ?? item?.firstName ?? "";
-      const last = resolvedData.lastName ?? item?.lastName ?? "";
-      resolvedData.nameNormalized = `${first} ${last}`.trim().toLowerCase().replace(/\s+/g, " ");
-      const id = resolvedData.idNumber ?? item?.idNumber;
-      resolvedData.idNumberNormalized = id ? String(id).replace(/[^a-z0-9]/gi, "").toUpperCase() : "";
-      const plate = resolvedData.plate ?? item?.plate;
-      resolvedData.plateNormalized = plate ? String(plate).replace(/[^a-z0-9]/gi, "").toUpperCase() : "";
-      if (operation === "create" && context.session?.itemId) resolvedData.addedBy = { connect: { id: context.session.itemId } };
-      return resolvedData;
-    }
-  }
-});
-var TheftAlert = (0, import_core9.list)({
-  access: staffList({ create: complianceStaff, update: complianceStaff, delete: denyAll }),
-  fields: {
-    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
-    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
-    materials: (0, import_fields3.relationship)({ ref: "Material", many: true }),
-    keywords: (0, import_fields3.text)(),
-    reportedOn: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" } }),
-    agency: (0, import_fields3.text)(),
-    contact: (0, import_fields3.text)(),
-    sourceUrl: (0, import_fields3.text)(),
-    expiresOn: (0, import_fields3.timestamp)(),
-    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
-    ...trackingFields
-  }
-});
-var ComplianceReport = (0, import_core9.list)({
-  access: staffList({ read: complianceStaff, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
-  fields: {
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    reportDate: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText, ui: { description: "YYYY-MM-DD in the yard time zone" } }),
-    status: status(["generated", "submitted"], "generated"),
-    ticketCount: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
-    file: (0, import_fields3.file)({ storage: "private_files", ...commandOnlyFieldText }),
-    csv: (0, import_fields3.text)({ ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
-    fileHash: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    generatedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    submittedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    submittedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
-    submissionNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var AuditEvent = (0, import_core9.list)({
-  access: appendOnlyList({ read: anyOf("canManageCompliance", "canManageFinance", "canManageSettings"), yard: void 0 }),
-  fields: {
-    eventKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
-    eventType: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: true, ...commandOnlyFieldText }),
-    aggregateType: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    aggregateId: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText }),
-    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
-    actor: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
-    before: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    after: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-var CommandReceipt = (0, import_core9.list)({
-  access: appendOnlyList({ read: permissions.canManageSettings }),
-  fields: {
-    eventKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
-    eventType: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    aggregateType: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    aggregateId: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    payloadHash: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
-    result: (0, import_fields3.json)({ ...commandOnlyFieldText }),
-    actorId: (0, import_fields3.text)({ ...commandOnlyFieldText }),
-    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
-    ...trackingFields
-  }
-});
-
-// features/keystone/models/OAuthApp.ts
-var import_core10 = require("@keystone-6/core");
-var import_fields7 = require("@keystone-6/core/fields");
-init_access();
-
-// features/keystone/mcp-oauth/core.ts
-var import_node_crypto = __toESM(require("node:crypto"));
-var MCP_SCOPES = ["mcp:read", "mcp:write"];
-var MCP_ACCESS_PREFIX = "mcp_at_";
-var ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
-var REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
-var AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1e3;
-var CONSENT_TICKET_TTL_MS = 10 * 60 * 1e3;
-var DEVELOPMENT_SECRET = "this secret should only be used in testing";
-function secret() {
-  return process.env.SESSION_SECRET || DEVELOPMENT_SECRET;
-}
-function randomToken(prefix, bytes = 32) {
-  return `${prefix}${import_node_crypto.default.randomBytes(bytes).toString("base64url")}`;
-}
-function digestToken(token, purpose = "mcp-oauth-token") {
-  return import_node_crypto.default.createHmac("sha256", secret()).update(`${purpose}\0${token}`, "utf8").digest("hex");
-}
-function bearerToken(header) {
-  const value = Array.isArray(header) ? header[0] : header;
-  if (typeof value !== "string") return null;
-  const match = /^Bearer\s+(\S+)\s*$/i.exec(value);
-  return match ? match[1] : null;
-}
-function isMcpAccessToken(token) {
-  return typeof token === "string" && token.startsWith(MCP_ACCESS_PREFIX) && token.length > MCP_ACCESS_PREFIX.length;
-}
-function storedScopes(value) {
-  return Array.isArray(value) ? MCP_SCOPES.filter((scope) => value.includes(scope)) : [];
-}
-
-// features/keystone/models/OAuthApp.ts
-var OAuthApp = (0, import_core10.list)({
-  access: {
-    operation: {
-      query: permissions.canManagePeople,
-      create: permissions.canManagePeople,
-      update: permissions.canManagePeople,
-      delete: permissions.canManagePeople
-    }
-  },
-  fields: {
-    name: (0, import_fields7.text)({
-      validation: {
-        isRequired: true
-      }
-    }),
-    clientId: (0, import_fields7.text)({
-      isIndexed: "unique",
-      hooks: {
-        resolveInput: ({ operation, resolvedData }) => {
-          if (operation === "create" && !resolvedData.clientId) {
-            return randomToken("mcp_cl_", 18);
-          }
-          return resolvedData.clientId;
-        }
-      },
-      ui: {
-        createView: { fieldMode: "hidden" },
-        itemView: { fieldMode: "read" },
-        description: "Auto-generated unique identifier for your application."
-      }
-    }),
-    clientSecret: (0, import_fields7.text)({
-      access: {
-        read: () => false
-      },
-      hooks: {
-        resolveInput: ({ resolvedData }) => {
-          if (resolvedData.clientSecret) {
-            return digestToken(resolvedData.clientSecret, "oauth-client-secret");
-          }
-          return void 0;
-        }
-      },
-      ui: {
-        createView: { fieldMode: "hidden" },
-        itemView: { fieldMode: "hidden" },
-        description: "Stored only as a digest. Public MCP clients have no secret."
-      }
-    }),
-    tokenEndpointAuthMethod: (0, import_fields7.select)({
-      options: [
-        { label: "Client secret (POST)", value: "client_secret_post" },
-        { label: "Client secret (Basic)", value: "client_secret_basic" },
-        { label: "None (public PKCE client)", value: "none" }
-      ],
-      defaultValue: "client_secret_post",
-      ui: {
-        description: "How the app authenticates at the token endpoint. MCP clients are public (none)."
-      }
-    }),
-    redirectUris: (0, import_fields7.json)({
-      defaultValue: [],
-      ui: {
-        description: "Array of allowed redirect URIs for OAuth callbacks"
-      }
-    }),
-    scopes: (0, import_fields7.json)({
-      defaultValue: [...MCP_SCOPES],
-      ui: {
-        description: "Array of allowed OAuth scopes. MCP scopes only narrow the signed-in user's own access."
-      }
-    }),
-    webhookUrl: (0, import_fields7.text)({
-      ui: {
-        description: "URL to receive webhook notifications"
-      }
-    }),
-    status: (0, import_fields7.select)({
-      options: [
-        { label: "Active", value: "active" },
-        { label: "Suspended", value: "suspended" },
-        { label: "Pending", value: "pending" }
-      ],
-      defaultValue: "active"
-    }),
-    installUrl: (0, import_fields7.text)({
-      ui: {
-        description: "URL where users can install this app"
-      }
-    }),
-    uninstallUrl: (0, import_fields7.text)({
-      ui: {
-        description: "URL to handle app uninstallation"
-      }
-    }),
-    description: (0, import_fields7.text)({
-      ui: {
-        displayMode: "textarea"
-      }
-    }),
-    metadata: (0, import_fields7.json)({
-      defaultValue: {},
-      ui: {
-        description: "Additional app-specific configuration and settings"
-      }
-    }),
-    developerEmail: (0, import_fields7.text)(),
-    privacyPolicyUrl: (0, import_fields7.text)(),
-    termsOfServiceUrl: (0, import_fields7.text)(),
-    supportUrl: (0, import_fields7.text)(),
-    ...trackingFields
-  },
-  ui: {
-    labelField: "name",
-    listView: {
-      initialColumns: ["name", "clientId", "status", "createdAt"]
-    }
-  }
-});
-
-// features/keystone/models/OAuthToken.ts
-var import_core12 = require("@keystone-6/core");
-var import_fields8 = require("@keystone-6/core/fields");
-init_access();
-var digestTokenInput = {
-  resolveInput: ({ resolvedData, fieldKey }) => resolvedData[fieldKey] ? digestToken(resolvedData[fieldKey]) : resolvedData[fieldKey]
-};
-var OAuthToken = (0, import_core12.list)({
-  access: {
-    operation: {
-      query: permissions.canManagePeople,
-      create: permissions.canManagePeople,
-      update: permissions.canManagePeople,
-      delete: permissions.canManagePeople
-    }
-  },
-  fields: {
-    tokenType: (0, import_fields8.select)({
-      options: [
-        { label: "Authorization Code", value: "authorization_code" },
-        { label: "Access Token", value: "access_token" },
-        { label: "Refresh Token", value: "refresh_token" }
-      ],
-      validation: {
-        isRequired: true
-      }
-    }),
-    token: (0, import_fields8.text)({
-      access: { read: () => false },
-      validation: {
-        isRequired: true
-      },
-      isIndexed: "unique",
-      hooks: digestTokenInput
-    }),
-    clientId: (0, import_fields8.text)({
-      validation: {
-        isRequired: true
-      },
-      isIndexed: true
-    }),
-    user: (0, import_fields8.relationship)({
-      ref: "User",
-      ui: {
-        description: "The user who authorized this token"
-      }
-    }),
-    scopes: (0, import_fields8.json)({
-      defaultValue: [],
-      ui: {
-        description: "Array of granted scopes"
-      }
-    }),
-    redirectUri: (0, import_fields8.text)({
-      ui: {
-        description: "The redirect URI used during authorization"
-      }
-    }),
-    resource: (0, import_fields8.text)({
-      ui: {
-        description: "The MCP endpoint (RFC 8707 resource) this grant is for"
-      }
-    }),
-    expiresAt: (0, import_fields8.timestamp)({
-      ui: {
-        description: "When this token expires"
-      }
-    }),
-    isRevoked: (0, import_fields8.select)({
-      options: [
-        { label: "Active", value: "false" },
-        { label: "Revoked", value: "true" }
-      ],
-      defaultValue: "false"
-    }),
-    authorizationCode: (0, import_fields8.text)({
-      access: { read: () => false },
-      hooks: digestTokenInput,
-      ui: {
-        description: "The authorization code that was exchanged for this token (for access tokens)"
-      }
-    }),
-    refreshToken: (0, import_fields8.text)({
-      access: { read: () => false },
-      hooks: digestTokenInput,
-      ui: {
-        description: "Associated refresh token (for access tokens)"
-      }
-    }),
-    accessToken: (0, import_fields8.text)({
-      access: { read: () => false },
-      hooks: digestTokenInput,
-      ui: {
-        description: "Associated access token (for refresh tokens)"
-      }
-    }),
-    state: (0, import_fields8.text)({
-      ui: {
-        description: "OAuth state parameter for CSRF protection"
-      }
-    }),
-    codeChallenge: (0, import_fields8.text)({
-      ui: {
-        description: "PKCE code challenge"
-      }
-    }),
-    codeChallengeMethod: (0, import_fields8.select)({
-      options: [
-        { label: "Plain", value: "plain" },
-        { label: "SHA256", value: "S256" }
-      ],
-      ui: {
-        description: "PKCE code challenge method"
-      }
-    }),
-    ...trackingFields
-  },
-  ui: {
-    labelField: "clientId",
-    listView: {
-      initialColumns: ["tokenType", "clientId", "user", "scopes", "expiresAt", "isRevoked"]
-    }
-  }
-});
-
-// features/keystone/models/index.ts
-var models = {
-  // §6.1
-  User,
-  Role,
-  // §6.2
-  BusinessSettings,
-  Yard,
-  YardClosure,
-  Scale,
-  Sequence,
-  // §6.3
-  MaterialCategory,
-  Material,
-  PriceList,
-  PriceEntry,
-  // §6.4
-  Seller,
-  IdentityDocument,
-  Vehicle,
-  Account,
-  AccountContact,
-  AccountApplication,
-  AccountDocument,
-  ServiceSite,
-  // §6.5
-  Visit,
-  ScaleTicket,
-  TicketLine,
-  WeighEvent,
-  TicketAttachment,
-  // §6.6
-  Payout,
-  CashDrawer,
-  CashDrawerSession,
-  CashDrawerEvent,
-  AccountCharge,
-  Settlement,
-  // §6.7
-  InventoryBalance,
-  InventoryMovement,
-  InventoryUnit,
-  ProcessingRun,
-  YardTransfer,
-  // §6.8
-  Listing,
-  Offer,
-  SalesOrder,
-  SalesOrderLine,
-  Shipment,
-  Invoice,
-  InvoiceLine,
-  Claim,
-  // §6.9
-  PaymentProvider,
-  PaymentSession,
-  Payment,
-  Refund,
-  PaymentWebhookEvent,
-  // §6.10
-  ContainerType,
-  Container,
-  ServiceRequest,
-  Truck,
-  DispatchJob,
-  // §6.11
-  DonationCampaign,
-  Donation,
-  // §6.12
-  RulesProfile,
-  MaterialRestriction,
-  HoldTag,
-  DoNotBuyEntry,
-  TheftAlert,
-  ComplianceReport,
-  AuditEvent,
-  CommandReceipt,
-  // MCP OAuth (starter)
-  OAuthApp,
-  OAuthToken
-};
-var DOMAIN_LIST_COUNT = Object.keys(models).length - 2;
-
-// features/keystone/index.ts
-var import_session = require("@keystone-6/core/session");
-
-// features/keystone/mutations/index.ts
-var import_schema = require("@graphql-tools/schema");
-var import_utils = require("@graphql-tools/utils");
-
-// features/keystone/mutations/redirectToInit.ts
-async function redirectToInit(root, args, context) {
-  const userCount = await context.sudo().query.User.count({});
-  if (userCount === 0) {
-    return true;
-  }
-  return false;
-}
-var redirectToInit_default = redirectToInit;
-
 // features/keystone/commands/tickets.ts
-var import_decimal6 = require("decimal.js");
-var import_node_crypto5 = require("node:crypto");
-init_access();
-init_command();
-init_domain();
-init_inventory();
-
-// features/keystone/lib/pricing.ts
-async function currentEntry(tx, priceListId, materialId, at) {
-  if (!priceListId) return null;
-  return tx.priceEntry.findFirst({
-    where: {
-      priceListId,
-      materialId,
-      effectiveFrom: { lte: at },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: at } }]
-    },
-    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
-  });
-}
-async function resolvePrice(tx, input) {
-  const at = input.at || /* @__PURE__ */ new Date();
-  const candidates = [];
-  if (input.accountId) {
-    const account = await tx.account.findUnique({ where: { id: input.accountId }, include: { priceList: true } });
-    if (account?.priceList?.isActive) candidates.push({ listId: account.priceList.id, source: account.priceList.kind === "contract" ? "contract" : "price_list" });
-  }
-  if (input.sellerId) {
-    const seller = await tx.seller.findUnique({ where: { id: input.sellerId }, include: { priceList: true } });
-    if (seller?.priceList?.isActive) candidates.push({ listId: seller.priceList.id, source: seller.priceList.kind === "contract" ? "contract" : "price_list" });
-  }
-  const yard = await tx.yard.findUnique({ where: { id: input.yardId } });
-  candidates.push({ listId: yard?.boardPriceListId || null, source: "board" });
-  candidates.sort((a, b) => (a.source === "contract" ? 0 : a.source === "price_list" ? 1 : 2) - (b.source === "contract" ? 0 : b.source === "price_list" ? 1 : 2));
-  for (const candidate of candidates) {
-    const entry = await currentEntry(tx, candidate.listId, input.materialId, at);
-    if (entry) return { unitPrice: String(entry.unitPrice), unit: entry.unit, source: candidate.source, priceEntryId: entry.id };
-  }
-  return null;
-}
-
-// features/keystone/commands/tickets.ts
-init_ticketMath();
-
-// features/recycling/compliance.ts
-function ageOn(dob, now) {
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const m = now.getUTCMonth() - dob.getUTCMonth();
-  if (m < 0 || m === 0 && now.getUTCDate() < dob.getUTCDate()) age -= 1;
-  return age;
-}
-function restrictionsForLine(line, restrictions) {
-  return restrictions.filter((r) => r.materialId && r.materialId === line.materialId || !r.materialId && r.categoryId && r.categoryId === line.categoryId);
-}
-function screenSeller(input) {
-  const now = input.now || /* @__PURE__ */ new Date();
-  const out = [];
-  const { seller, identity, profile } = input;
-  if (input.isCommercial) return out;
-  if (!seller) {
-    out.push({ code: "seller_required", message: "A seller is needed for a retail ticket.", overridable: false });
-    return out;
-  }
-  if (seller.status === "do_not_buy") out.push({ code: "do_not_buy", message: "This seller is on the do-not-buy list. The yard cannot buy from them.", overridable: false });
-  if (seller.doNotBuyMatch) out.push({ code: "do_not_buy_list", message: "This seller matches an entry on the do-not-buy list.", overridable: false });
-  if (profile.minimumSellerAge > 0) {
-    if (!seller.dateOfBirth) out.push({ code: "date_of_birth", message: "Date of birth is needed to check the minimum age.", overridable: true });
-    else if (ageOn(new Date(seller.dateOfBirth), now) < profile.minimumSellerAge) out.push({ code: "minimum_age", message: `The seller must be at least ${profile.minimumSellerAge}.`, overridable: false });
-  }
-  if (profile.requireGovernmentId) {
-    if (!identity) out.push({ code: "government_id", message: "A government ID must be on file.", overridable: true });
-    else if (identity.expiresOn && new Date(identity.expiresOn).getTime() < now.getTime()) out.push({ code: "id_expired", message: "The ID on file has expired.", overridable: true });
-  }
-  return out;
-}
-function validateTicketCompliance(ticket, profile, restrictions) {
-  const out = [];
-  const now = ticket.now || /* @__PURE__ */ new Date();
-  if (!ticket.lines.length) out.push({ code: "no_lines", message: "Add at least one line.", overridable: false });
-  for (const line of ticket.lines) {
-    if (!line.materialId) out.push({ code: "line_material", message: "Every line needs a material.", lineId: line.id, overridable: false });
-    if (!line.hasPrice) out.push({ code: "line_price", message: `${line.materialName || "A line"} has no price.`, lineId: line.id, overridable: false });
-  }
-  if (ticket.direction !== "inbound" || ticket.isAdjustment) return out;
-  if (!ticket.isCommercial) {
-    out.push(...screenSeller({ seller: ticket.seller, identity: ticket.identity, profile, isCommercial: false, now }));
-    if (profile.requireIdPhoto && ticket.identity && !ticket.identity.hasFrontImage) out.push({ code: "id_photo", message: "A photo of the ID is needed.", overridable: true });
-    const kinds = new Set(ticket.attachments.map((a) => a.kind));
-    if (profile.requireSellerPhoto && !kinds.has("seller_photo")) out.push({ code: "seller_photo", message: "Take a photo of the seller.", overridable: true });
-    if (profile.requireMaterialPhoto && !kinds.has("material_photo")) out.push({ code: "material_photo", message: "Take a photo of the material.", overridable: true });
-    if (profile.requireVehiclePlate && !String(ticket.vehiclePlate || "").trim()) out.push({ code: "vehicle_plate", message: "Record the vehicle plate.", overridable: true });
-    if (profile.requireSignature && !kinds.has("signature")) out.push({ code: "signature", message: "The seller must sign the ownership statement.", overridable: true });
-    if (profile.requireThumbprint && !kinds.has("thumbprint") && !ticket.identity?.hasThumbprint) out.push({ code: "thumbprint", message: "A thumbprint image is needed.", overridable: true });
-  }
-  for (const line of ticket.lines) {
-    for (const r of restrictionsForLine(line, restrictions)) {
-      if (r.kind === "prohibited") out.push({ code: "prohibited", message: `${r.label}: the yard does not buy this material.`, lineId: line.id, overridable: false });
-      if (r.kind === "commercial_only" && !ticket.isCommercial) out.push({ code: "commercial_only", message: `${r.label}: only bought from commercial accounts.`, lineId: line.id, overridable: false });
-      const needed = (r.requiredDocuments || []).filter(Boolean);
-      if (r.kind === "proof_of_ownership" && !needed.length) needed.push("proof_of_ownership");
-      const have = /* @__PURE__ */ new Set([...line.documents || [], ...ticket.attachments.filter((a) => a.kind === "ownership_document" && (!a.lineId || a.lineId === line.id)).map(() => "proof_of_ownership")]);
-      for (const doc of needed) {
-        if (!have.has(doc) && !(doc !== "proof_of_ownership" && (line.documents || []).includes(doc))) {
-          out.push({ code: `document_${doc}`, message: `${r.label}: ${doc.replace(/_/g, " ")} is needed.`, lineId: line.id, overridable: false });
-        }
-      }
-    }
-  }
-  return out;
-}
-function blockingItems(items, override) {
-  if (override?.reason && override.reason.trim().length >= 3) return items.filter((i) => !i.overridable);
-  return items;
-}
-function splitPayouts(input) {
-  const base = input.yardMethods.length ? input.yardMethods : ["cash", "check", "transfer"];
-  const groups = /* @__PURE__ */ new Map();
-  const defaultHold = Number(input.profile.defaultPaymentHoldDays || 0);
-  let adjust = Number(input.extraCents || 0);
-  for (const line of input.lines) {
-    if (line.signedAmountCents <= 0) {
-      adjust += line.signedAmountCents;
-      continue;
-    }
-    let methods = [...base];
-    let holdDays = defaultHold;
-    let mailCheckOnly = false;
-    for (const r of restrictionsForLine(line, input.restrictions)) {
-      if (r.forbidCash) methods = methods.filter((m) => m !== "cash");
-      if (r.allowedMethods?.length) methods = methods.filter((m) => r.allowedMethods.includes(m));
-      if (r.mailCheckOnly) {
-        mailCheckOnly = true;
-        methods = methods.filter((m) => m === "check" || m === "transfer");
-      }
-      holdDays = Math.max(holdDays, Number(r.paymentHoldDays || 0));
-    }
-    methods.sort();
-    const releaseAt = holdDays > 0 ? new Date(input.completedAt.getTime() + holdDays * 864e5) : null;
-    const key = `${methods.join(",")}|${releaseAt ? releaseAt.toISOString() : "now"}|${mailCheckOnly}`;
-    const group = groups.get(key) || { lineIds: [], amountCents: 0, allowedMethods: methods, releaseAt, mailCheckOnly };
-    group.lineIds.push(line.id);
-    group.amountCents += line.signedAmountCents;
-    groups.set(key, group);
-  }
-  const list12 = [...groups.values()].sort((a, b) => (a.releaseAt?.getTime() || 0) - (b.releaseAt?.getTime() || 0) || b.allowedMethods.length - a.allowedMethods.length);
-  for (const group of list12) {
-    if (adjust >= 0) break;
-    const take = Math.min(group.amountCents, -adjust);
-    group.amountCents -= take;
-    adjust += take;
-  }
-  if (adjust > 0 && list12.length) list12[0].amountCents += adjust;
-  return list12.filter((g) => g.amountCents > 0);
-}
-
-// features/keystone/commands/tickets.ts
-init_sales();
-var TICKET_USERS = ["canManageTickets", "canGradeTickets"];
-var MANAGER = "canApproveVariances";
 async function lockOpenTicket(tx, ctx, ticketId) {
   const row = await lockRow(tx, "ScaleTicket", ticketId);
   if (!row) refuse("Ticket not found.");
@@ -3746,8 +1260,8 @@ function mathGuard(fn) {
   }
 }
 function visitExpiresAt(plannedDate) {
-  const day = new Date(Date.UTC(plannedDate.getUTCFullYear(), plannedDate.getUTCMonth(), plannedDate.getUTCDate()));
-  return new Date(day.getTime() + 2 * 864e5);
+  const day2 = new Date(Date.UTC(plannedDate.getUTCFullYear(), plannedDate.getUTCMonth(), plannedDate.getUTCDate()));
+  return new Date(day2.getTime() + 2 * 864e5);
 }
 async function openTicketTx(ctx, input) {
   const { tx } = ctx;
@@ -4372,8 +1886,24 @@ async function issueScaleKeyTx(ctx, input) {
   await ctx.audit({ eventType: "scale.key_issued", aggregateType: "Scale", aggregateId: scale.id, yardId: scale.yardId });
   return { id: scale.id, key };
 }
-var refetch = (context, id) => context.db.ScaleTicket.findOne({ where: { id } });
-var ticketTypeDefs = `
+var import_decimal6, import_node_crypto5, TICKET_USERS, MANAGER, refetch, ticketTypeDefs, ticketMutationDefs, ticketQueryDefs, ticketResolvers;
+var init_tickets2 = __esm({
+  "features/keystone/commands/tickets.ts"() {
+    "use strict";
+    import_decimal6 = require("decimal.js");
+    import_node_crypto5 = require("node:crypto");
+    init_access();
+    init_command();
+    init_domain();
+    init_inventory();
+    init_pricing();
+    init_ticketMath();
+    init_compliance();
+    init_sales();
+    TICKET_USERS = ["canManageTickets", "canGradeTickets"];
+    MANAGER = "canApproveVariances";
+    refetch = (context, id) => context.db.ScaleTicket.findOne({ where: { id } });
+    ticketTypeDefs = `
   input TicketFeeInput { label: String!, amountCents: Int! }
   input OpenTicketInput {
     yardId: ID!, direction: String, sellerId: ID, accountId: ID, siteId: ID, vehicleId: ID, vehiclePlate: String, vehiclePlateRegion: String,
@@ -4401,7 +1931,7 @@ var ticketTypeDefs = `
   type ScaleKeyResult { id: ID!, key: String! }
   type ComplianceItem { code: String!, message: String!, lineId: ID, overridable: Boolean! }
 `;
-var ticketMutationDefs = `
+    ticketMutationDefs = `
   openTicket(data: OpenTicketInput!, idempotencyKey: String): ScaleTicket
   addTicketLine(data: TicketLineInput!, idempotencyKey: String): TicketLine
   recordTruckWeight(data: TruckWeightInput!, idempotencyKey: String): TruckWeightResult
@@ -4414,70 +1944,2912 @@ var ticketMutationDefs = `
   createAdjustmentTicket(ticketId: ID!, reason: String!, idempotencyKey: String): ScaleTicket
   issueScaleKey(scaleId: ID!): ScaleKeyResult
 `;
-var ticketQueryDefs = `
+    ticketQueryDefs = `
   ticketComplianceChecklist(ticketId: ID!): [ComplianceItem!]
 `;
-var ticketResolvers = {
-  Mutation: {
-    openTicket: async (_, { data, idempotencyKey }, context) => {
-      const r = await runCommand(context, { name: "openTicket", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: "canManageTickets", aggregateType: "ScaleTicket" }, (ctx) => openTicketTx(ctx, data));
-      return refetch(context, r.id);
+    ticketResolvers = {
+      Mutation: {
+        openTicket: async (_, { data, idempotencyKey }, context) => {
+          const r = await runCommand(context, { name: "openTicket", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: "canManageTickets", aggregateType: "ScaleTicket" }, (ctx) => openTicketTx(ctx, data));
+          return refetch(context, r.id);
+        },
+        addTicketLine: async (_, { data, idempotencyKey }, context) => {
+          const r = await runCommand(context, { name: "addTicketLine", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS], aggregateType: "TicketLine" }, (ctx) => addTicketLineTx(ctx, data));
+          return context.db.TicketLine.findOne({ where: { id: r.id } });
+        },
+        recordTruckWeight: async (_, { data, idempotencyKey }, context) => {
+          const r = await runCommand(context, { name: "recordTruckWeight", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => recordTruckWeightTx(ctx, data));
+          return { weighEventId: r.weighEventId, line: r.lineId ? await context.db.TicketLine.findOne({ where: { id: r.lineId } }) : null };
+        },
+        gradeTicketLine: async (_, { data, idempotencyKey }, context) => {
+          const r = await runCommand(context, { name: "gradeTicketLine", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS], aggregateType: "TicketLine" }, (ctx) => gradeTicketLineTx(ctx, data));
+          return context.db.TicketLine.findOne({ where: { id: r.id } });
+        },
+        splitTicketLine: async (_, args, context) => {
+          const r = await runCommand(context, { name: "splitTicketLine", input: { lineId: args.lineId, weight: args.weight, materialId: args.materialId }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => splitTicketLineTx(ctx, args));
+          return context.db.TicketLine.findOne({ where: { id: r.id } });
+        },
+        removeTicketLine: async (_, args, context) => {
+          const r = await runCommand(context, { name: "removeTicketLine", input: { lineId: args.lineId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => removeTicketLineTx(ctx, args));
+          return refetch(context, r.id);
+        },
+        updateTicketDetails: async (_, { data, idempotencyKey }, context) => {
+          const r = await runCommand(context, { name: "updateTicketDetails", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => updateTicketDetailsTx(ctx, data));
+          return refetch(context, r.id);
+        },
+        completeTicket: async (_, args, context) => {
+          const r = await runCommand(context, { name: "completeTicket", input: { ticketId: args.ticketId, overrideReason: args.overrideReason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS], aggregateType: "ScaleTicket" }, (ctx) => completeTicketTx(ctx, args));
+          return refetch(context, r.id);
+        },
+        voidTicket: async (_, args, context) => {
+          const r = await runCommand(context, { name: "voidTicket", input: { ticketId: args.ticketId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: ["canManageTickets", "canVoidTickets"], aggregateType: "ScaleTicket" }, (ctx) => voidTicketTx(ctx, args));
+          return refetch(context, r.id);
+        },
+        createAdjustmentTicket: async (_, args, context) => {
+          const r = await runCommand(context, { name: "createAdjustmentTicket", input: { ticketId: args.ticketId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: MANAGER, aggregateType: "ScaleTicket" }, (ctx) => createAdjustmentTicketTx(ctx, args));
+          return refetch(context, r.id);
+        },
+        issueScaleKey: async (_, args, context) => runCommand(context, { name: "issueScaleKey", input: args, permission: "canManageSettings" }, (ctx) => issueScaleKeyTx(ctx, args))
+      },
+      Query: {
+        ticketComplianceChecklist: async (_, { ticketId }, context) => {
+          if (!hasFlag(context.session, "canAccessDashboard")) throw new CommandError("Staff only.", "FORBIDDEN");
+          const ticket = await context.sudo().prisma.scaleTicket.findUnique({ where: { id: ticketId } });
+          if (!ticket) refuse("Ticket not found.");
+          requireYard(context.session, ticket.yardId);
+          const { items } = await ticketComplianceChecklist(context.sudo().prisma, ticketId);
+          return items;
+        }
+      }
+    };
+  }
+});
+
+// features/keystone/commands/staff-boards.ts
+function startOfLocalDay(now, timeZone) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now).map((p) => [p.type, p.value]));
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+  const offset = asUtc - now.getTime();
+  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) - offset);
+}
+async function scaleHouseBoard(prisma, yardId, now = /* @__PURE__ */ new Date()) {
+  const yard = await prisma.yard.findUnique({ where: { id: yardId } });
+  if (!yard) refuse("Yard not found.");
+  const dayStart = startOfLocalDay(now, yard.timezone || "America/New_York");
+  const dayEnd = new Date(dayStart.getTime() + DAY);
+  const visits = await prisma.visit.findMany({
+    where: { yardId, status: { in: ["booked", "arrived"] }, plannedDate: { gte: new Date(dayStart.getTime() - DAY), lt: dayEnd } },
+    include: { seller: true, vehicle: true },
+    orderBy: [{ status: "asc" }, { plannedDate: "asc" }]
+  });
+  const visitIdsWithTicket = new Set((await prisma.scaleTicket.findMany({ where: { visitId: { in: visits.map((v) => v.id) } }, select: { visitId: true } })).map((t) => t.visitId));
+  const checkedIn = visits.filter((v) => !visitIdsWithTicket.has(v.id)).map((v) => ({
+    visitId: v.id,
+    code: v.code,
+    status: v.status,
+    sellerId: v.sellerId,
+    sellerName: sellerName(v.seller),
+    plannedDate: v.plannedDate,
+    vehiclePlate: v.vehicle?.plate || null,
+    expectedItems: Array.isArray(v.expectedItems) ? v.expectedItems.map((i) => i?.materialName || i?.name || String(i)).filter(Boolean) : []
+  }));
+  const open = await prisma.scaleTicket.findMany({
+    where: { yardId, status: "open" },
+    include: { seller: true, account: true, lines: { select: { id: true, amountCents: true, payWeight: true } }, weighEvents: { select: { id: true } } },
+    orderBy: { createdAt: "asc" },
+    take: 200
+  });
+  const card = (t) => ({
+    ticketId: t.id,
+    number: formatTicketNumber(yard.code, t.direction, t.number),
+    direction: t.direction,
+    sellerId: t.sellerId,
+    sellerName: sellerName(t.seller),
+    accountId: t.accountId,
+    accountName: t.account?.name || null,
+    vehiclePlate: t.vehiclePlate || null,
+    lineCount: t.lines.length,
+    totalCents: t.lines.reduce((s, l) => s + (l.amountCents || 0), 0),
+    payWeight: t.lines.reduce((s, l) => s.plus(String(l.payWeight || 0)), new import_decimal7.Decimal(0)).toFixed(),
+    openedAt: t.createdAt,
+    minutesOpen: Math.floor((now.getTime() - new Date(t.createdAt).getTime()) / 6e4)
+  });
+  const weighing = open.filter((t) => t.lines.length === 0).map((t) => ({ ...card(t), missing: [] }));
+  const ready = open.filter((t) => t.lines.length > 0);
+  const readyToComplete = [];
+  for (const t of ready) {
+    const { items } = await ticketComplianceChecklist(prisma, t.id, now);
+    readyToComplete.push({ ...card(t), missing: items });
+  }
+  const payouts = await prisma.payout.findMany({
+    where: { status: { in: ["ready", "held"] }, ticket: { yardId } },
+    include: { ticket: true, seller: true, account: true },
+    orderBy: { createdAt: "asc" },
+    take: 200
+  });
+  const readyToPay = payouts.map((p) => ({
+    payoutId: p.id,
+    ticketId: p.ticketId,
+    number: p.ticket ? formatTicketNumber(yard.code, p.ticket.direction, p.ticket.number) : null,
+    sellerName: sellerName(p.seller),
+    accountName: p.account?.name || null,
+    amountCents: p.amountCents,
+    status: p.status,
+    releaseAt: p.releaseAt,
+    allowedMethods: Array.isArray(p.allowedMethods) ? p.allowedMethods : [],
+    completedAt: p.ticket?.completedAt || null
+  }));
+  return { yardId, yardName: yard.name, generatedAt: now, checkedIn, weighing, readyToComplete, readyToPay };
+}
+async function drawerState(prisma, session, yardId) {
+  const drawers = await prisma.cashDrawer.findMany({ where: { yardId, isActive: true }, orderBy: { name: "asc" } });
+  const out = [];
+  for (const d of drawers) {
+    const s = await prisma.cashDrawerSession.findFirst({ where: { drawerId: d.id, status: { in: ["open", "counting"] } }, include: { cashier: { select: { id: true, name: true } } } });
+    const last = s ? null : await prisma.cashDrawerSession.findFirst({ where: { drawerId: d.id, status: "closed" }, orderBy: { closedAt: "desc" }, include: { cashier: { select: { name: true } }, approvedBy: { select: { name: true } } } });
+    const events = s ? await prisma.cashDrawerEvent.findMany({ where: { sessionId: s.id }, orderBy: { createdAt: "desc" }, take: 25 }) : [];
+    const totals = s ? await prisma.cashDrawerEvent.groupBy({ by: ["kind"], where: { sessionId: s.id }, _sum: { amountCents: true }, _count: true }) : [];
+    out.push({
+      drawerId: d.id,
+      name: d.name,
+      session: s ? {
+        id: s.id,
+        status: s.status,
+        cashierId: s.cashierId,
+        cashierName: s.cashier?.name || null,
+        isMine: s.cashierId === session?.itemId,
+        openingFloatCents: s.openingFloatCents,
+        expectedCents: s.expectedCents,
+        countedCents: s.countedCents,
+        varianceCents: s.varianceCents,
+        openedAt: s.openedAt,
+        totals: totals.map((t) => ({ kind: t.kind, count: t._count, amountCents: t._sum.amountCents || 0 })),
+        events: events.map((e) => ({ id: e.id, kind: e.kind, amountCents: e.amountCents, note: e.note, payoutId: e.payoutId, ticketId: e.ticketId, createdAt: e.createdAt }))
+      } : null,
+      lastClosed: last ? { id: last.id, closedAt: last.closedAt, cashierName: last.cashier?.name || null, countedCents: last.countedCents, varianceCents: last.varianceCents, approvedByName: last.approvedBy?.name || null } : null
+    });
+  }
+  const pendingApproval = await prisma.cashDrawerSession.count({ where: { status: "counting", drawer: { yardId } } });
+  return { yardId, drawers: out, pendingApproval };
+}
+async function priceBoardGrid(prisma, priceListId, now = /* @__PURE__ */ new Date()) {
+  const list12 = await prisma.priceList.findUnique({ where: { id: priceListId }, include: { yard: true } });
+  if (!list12) refuse("Price list not found.");
+  const materials = await prisma.material.findMany({ where: { isActive: true }, include: { category: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+  const entries = await prisma.priceEntry.findMany({ where: { priceListId, effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "desc" }, include: { publishedBy: { select: { name: true } } } });
+  const scheduled = await prisma.priceEntry.findMany({ where: { priceListId, effectiveFrom: { gt: now } }, orderBy: { effectiveFrom: "asc" } });
+  const byMat = /* @__PURE__ */ new Map();
+  for (const e of entries) byMat.set(e.materialId, [...byMat.get(e.materialId) || [], e]);
+  let lastPublishedAt = null;
+  const rows = materials.map((m) => {
+    const hist = byMat.get(m.id) || [];
+    const cur = hist.find((e) => !e.effectiveTo || new Date(e.effectiveTo) > now) || null;
+    const prev = cur ? hist.find((e) => e.id !== cur.id && new Date(e.effectiveFrom) < new Date(cur.effectiveFrom)) || null : null;
+    const next = scheduled.find((e) => e.materialId === m.id) || null;
+    if (cur && (!lastPublishedAt || new Date(cur.effectiveFrom) > lastPublishedAt)) lastPublishedAt = new Date(cur.effectiveFrom);
+    const curP = cur ? new import_decimal7.Decimal(String(cur.unitPrice)) : null;
+    const prevP = prev ? new import_decimal7.Decimal(String(prev.unitPrice)) : null;
+    return {
+      materialId: m.id,
+      materialName: m.name,
+      code: m.code,
+      categoryName: m.category?.name || null,
+      direction: m.direction,
+      defaultUnit: m.defaultUnit,
+      materialIsPublic: m.isPublic,
+      unit: cur?.unit || m.defaultUnit,
+      unitPrice: curP?.toFixed() ?? null,
+      unitPriceHigh: cur?.unitPriceHigh != null ? new import_decimal7.Decimal(String(cur.unitPriceHigh)).toFixed() : null,
+      isPublic: cur ? cur.isPublic : m.isPublic,
+      effectiveFrom: cur?.effectiveFrom || null,
+      publishedByName: cur?.publishedBy?.name || null,
+      previousPrice: prevP?.toFixed() ?? null,
+      change: curP && prevP ? curP.minus(prevP).toFixed() : null,
+      scheduledPrice: next ? new import_decimal7.Decimal(String(next.unitPrice)).toFixed() : null,
+      scheduledFrom: next?.effectiveFrom || null
+    };
+  });
+  return { priceListId: list12.id, name: list12.name, kind: list12.kind, yardId: list12.yardId, yardName: list12.yard?.name || null, lastPublishedAt, rows };
+}
+async function searchSellers(prisma, q, limit = 25) {
+  const raw = String(q || "").trim().slice(0, 80);
+  if (raw.length < 2) return [];
+  const take = Math.min(Math.max(1, Math.trunc(limit) || 25), 50);
+  const name = raw.toLowerCase().replace(/\s+/g, " ");
+  const norm = normalizeId(raw);
+  const digits = raw.replace(/\D/g, "");
+  const hits = /* @__PURE__ */ new Map();
+  const add = (ids2, why) => ids2.forEach((id) => {
+    if (id) hits.set(id, (hits.get(id) || /* @__PURE__ */ new Set()).add(why));
+  });
+  const tokens = name.split(" ").filter(Boolean);
+  add((await prisma.seller.findMany({ where: { AND: tokens.map((t) => ({ searchName: { contains: t } })) }, select: { id: true }, take })).map((s) => s.id), "name");
+  if (norm.length >= 3) {
+    add((await prisma.identityDocument.findMany({ where: { numberNormalized: { contains: norm } }, select: { sellerId: true }, take })).map((d) => d.sellerId), "id_number");
+    const plates = await prisma.$queryRaw`SELECT DISTINCT "seller" AS "sellerId" FROM "Vehicle" WHERE "seller" IS NOT NULL AND upper(regexp_replace("plate", '[^A-Za-z0-9]', '', 'g')) LIKE ${`%${norm}%`} LIMIT ${take}`;
+    add(plates.map((p) => p.sellerId), "plate");
+    const ticketPlates = await prisma.$queryRaw`SELECT DISTINCT "seller" AS "sellerId" FROM "ScaleTicket" WHERE "seller" IS NOT NULL AND upper(regexp_replace("vehiclePlate", '[^A-Za-z0-9]', '', 'g')) LIKE ${`%${norm}%`} LIMIT ${take}`;
+    add(ticketPlates.map((p) => p.sellerId), "plate");
+  }
+  if (digits.length >= 4) {
+    const phones = await prisma.$queryRaw`SELECT "id" FROM "Seller" WHERE regexp_replace("phone", '[^0-9]', '', 'g') LIKE ${`%${digits}%`} LIMIT ${take}`;
+    add(phones.map((p) => p.id), "phone");
+  }
+  const ids = [...hits.keys()].slice(0, take);
+  if (!ids.length) return [];
+  const sellers = await prisma.seller.findMany({
+    where: { id: { in: ids } },
+    include: { identityDocuments: { where: { isCurrent: true }, take: 1 }, vehicles: { where: { isRemoved: false }, select: { plate: true, plateRegion: true } } }
+  });
+  const last = await prisma.scaleTicket.groupBy({ by: ["sellerId"], where: { sellerId: { in: ids }, status: { in: ["completed", "settled"] } }, _max: { completedAt: true }, _count: true });
+  const lastBy = new Map(last.map((l) => [l.sellerId, l]));
+  const rank = (why) => why.has("id_number") ? 0 : why.has("plate") ? 1 : why.has("phone") ? 2 : 3;
+  return sellers.map((s) => {
+    const doc = s.identityDocuments[0];
+    const l = lastBy.get(s.id);
+    return {
+      id: s.id,
+      name: sellerName(s),
+      phone: s.phone || null,
+      email: s.email || null,
+      city: s.city || null,
+      status: s.status,
+      idVerification: s.idVerification,
+      matchedOn: [...hits.get(s.id) || []],
+      idKind: doc?.kind || null,
+      idLast4: doc ? String(doc.number).slice(-4) : null,
+      idExpiresOn: doc?.expiresOn || null,
+      plates: s.vehicles.map((v) => [v.plate, v.plateRegion].filter(Boolean).join(" ")),
+      lastTicketAt: l?._max?.completedAt || null,
+      ticketCount: l?._count || 0
+    };
+  }).sort((a, b) => rank(new Set(a.matchedOn)) - rank(new Set(b.matchedOn)) || a.name.localeCompare(b.name));
+}
+async function collectQueue(prisma, yardId) {
+  const yard = await prisma.yard.findUnique({ where: { id: yardId }, select: { code: true } });
+  if (!yard) throw new CommandError("Yard not found.", "NOT_FOUND");
+  const rows = await prisma.invoice.findMany({
+    where: { kind: "fee_ticket", status: { in: ["open", "partially_paid"] }, ticket: { yardId } },
+    include: { ticket: { select: { id: true, direction: true, number: true } }, seller: { select: { firstName: true, lastName: true } }, account: { select: { name: true } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 200
+  });
+  return rows.map((i) => ({
+    invoiceId: i.id,
+    number: i.number,
+    ticketId: i.ticketId,
+    ticketNumber: i.ticket ? formatTicketNumber(yard.code, i.ticket.direction, i.ticket.number) : null,
+    sellerName: sellerName(i.seller),
+    accountName: i.account?.name || null,
+    totalCents: i.totalCents,
+    paidCents: i.paidCents,
+    balanceCents: Math.max(0, i.totalCents - i.paidCents),
+    dueOn: i.dueOn,
+    createdAt: i.createdAt
+  }));
+}
+var import_decimal7, db, DAY, staffOnly, sellerName, staffBoardTypeDefs, staffBoardQueryDefs, staffBoardResolvers;
+var init_staff_boards = __esm({
+  "features/keystone/commands/staff-boards.ts"() {
+    "use strict";
+    import_decimal7 = require("decimal.js");
+    init_access();
+    init_command();
+    init_domain();
+    init_tickets();
+    init_tickets2();
+    db = (c) => c.sudo().prisma;
+    DAY = 864e5;
+    staffOnly = (c, ...flags) => {
+      if (!isStaff(c.session)) throw new CommandError("Staff only.", "FORBIDDEN");
+      if (flags.length && !flags.some((f2) => hasFlag(c.session, f2))) throw new CommandError("Your role cannot see this.", "FORBIDDEN");
+    };
+    sellerName = (s) => s ? `${s.firstName} ${s.lastName}`.trim() : null;
+    staffBoardTypeDefs = `
+  type ScaleHouseVisitCard { visitId: ID!, code: String, status: String!, sellerId: ID, sellerName: String, plannedDate: DateTime, vehiclePlate: String, expectedItems: [String!]! }
+  type ScaleHouseTicketCard { ticketId: ID!, number: String!, direction: String!, sellerId: ID, sellerName: String, accountId: ID, accountName: String, vehiclePlate: String, lineCount: Int!, totalCents: Int!, payWeight: String!, openedAt: DateTime!, minutesOpen: Int!, missing: [ComplianceItem!]! }
+  type ScaleHousePayoutCard { payoutId: ID!, ticketId: ID, number: String, sellerName: String, accountName: String, amountCents: Int!, status: String!, releaseAt: DateTime, allowedMethods: [String!]!, completedAt: DateTime }
+  type ScaleHouseBoard { yardId: ID!, yardName: String!, generatedAt: DateTime!, checkedIn: [ScaleHouseVisitCard!]!, weighing: [ScaleHouseTicketCard!]!, readyToComplete: [ScaleHouseTicketCard!]!, readyToPay: [ScaleHousePayoutCard!]! }
+
+  type DrawerEventRow { id: ID!, kind: String!, amountCents: Int!, note: String, payoutId: ID, ticketId: ID, createdAt: DateTime! }
+  type DrawerKindTotal { kind: String!, count: Int!, amountCents: Int! }
+  type DrawerSessionState { id: ID!, status: String!, cashierId: ID, cashierName: String, isMine: Boolean!, openingFloatCents: Int!, expectedCents: Int!, countedCents: Int, varianceCents: Int, openedAt: DateTime, totals: [DrawerKindTotal!]!, events: [DrawerEventRow!]! }
+  type DrawerLastClose { id: ID!, closedAt: DateTime, cashierName: String, countedCents: Int, varianceCents: Int, approvedByName: String }
+  type DrawerStateRow { drawerId: ID!, name: String!, session: DrawerSessionState, lastClosed: DrawerLastClose }
+  type DrawerState { yardId: ID!, drawers: [DrawerStateRow!]!, pendingApproval: Int! }
+
+  type PriceGridRow { materialId: ID!, materialName: String!, code: String, categoryName: String, direction: String!, defaultUnit: String!, materialIsPublic: Boolean!, unit: String!, unitPrice: String, unitPriceHigh: String, isPublic: Boolean!, effectiveFrom: DateTime, publishedByName: String, previousPrice: String, change: String, scheduledPrice: String, scheduledFrom: DateTime }
+  type PriceBoardGrid { priceListId: ID!, name: String!, kind: String!, yardId: ID, yardName: String, lastPublishedAt: DateTime, rows: [PriceGridRow!]! }
+
+  type CollectCard { invoiceId: ID!, number: Int, ticketId: ID, ticketNumber: String, sellerName: String, accountName: String, totalCents: Int!, paidCents: Int!, balanceCents: Int!, dueOn: DateTime, createdAt: DateTime! }
+
+  type SellerSearchResult { id: ID!, name: String!, phone: String, email: String, city: String, status: String!, idVerification: String!, matchedOn: [String!]!, idKind: String, idLast4: String, idExpiresOn: DateTime, plates: [String!]!, lastTicketAt: DateTime, ticketCount: Int! }
+`;
+    staffBoardQueryDefs = `
+  scaleHouseBoard(yardId: ID!): ScaleHouseBoard
+  drawerState(yardId: ID!): DrawerState
+  priceBoardGrid(priceListId: ID!): PriceBoardGrid
+  searchSellers(q: String!, limit: Int): [SellerSearchResult!]!
+  collectQueue(yardId: ID!): [CollectCard!]!
+`;
+    staffBoardResolvers = {
+      Query: {
+        scaleHouseBoard: async (_, { yardId }, c) => {
+          staffOnly(c, "canManageTickets", "canGradeTickets", "canPaySellers");
+          requireYard(c.session, yardId);
+          return scaleHouseBoard(db(c), yardId);
+        },
+        drawerState: async (_, { yardId }, c) => {
+          staffOnly(c, "canPaySellers", "canManageCashDrawers", "canManageFinance");
+          requireYard(c.session, yardId);
+          return drawerState(db(c), c.session, yardId);
+        },
+        priceBoardGrid: async (_, { priceListId }, c) => {
+          staffOnly(c, "canManagePricing", "canManageTickets", "canManageMaterials");
+          const list12 = await db(c).priceList.findUnique({ where: { id: priceListId } });
+          if (!list12) throw new CommandError("Price list not found.", "NOT_FOUND");
+          if (list12.yardId) requireYard(c.session, list12.yardId);
+          else if (!seesAllYards(c.session) && !hasFlag(c.session, "canManagePricing")) throw new CommandError("Your role cannot see this list.", "FORBIDDEN");
+          return priceBoardGrid(db(c), priceListId);
+        },
+        collectQueue: async (_, { yardId }, c) => {
+          staffOnly(c, "canPaySellers", "canManageCashDrawers", "canManageFinance");
+          requireYard(c.session, yardId);
+          return collectQueue(db(c), yardId);
+        },
+        searchSellers: async (_, { q, limit }, c) => {
+          staffOnly(c, "canManageTickets", "canManageSellers", "canManageCompliance", "canPaySellers");
+          return searchSellers(db(c), q, limit ?? 25);
+        }
+      }
+    };
+  }
+});
+
+// features/integrations/payment/manual.ts
+var manual_exports = {};
+__export(manual_exports, {
+  capturePaymentFunction: () => capturePaymentFunction,
+  createPaymentFunction: () => createPaymentFunction,
+  generatePaymentLinkFunction: () => generatePaymentLinkFunction,
+  getPaymentStatusFunction: () => getPaymentStatusFunction,
+  handleWebhookFunction: () => handleWebhookFunction,
+  refundPaymentFunction: () => refundPaymentFunction
+});
+function asNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+function asString(value, fallback = "") {
+  return typeof value === "string" && value.length > 0 ? value : fallback;
+}
+async function handleWebhookFunction() {
+  throw new Error("Pay-in-person payments do not accept webhooks.");
+}
+async function createPaymentFunction({ amount, currency }) {
+  return {
+    status: "pending",
+    data: {
+      status: "pending",
+      amount: asNumber(amount),
+      currency: asString(currency, "usd").toLowerCase(),
+      provider: "manual",
+      settlement: "offline"
+    }
+  };
+}
+async function capturePaymentFunction() {
+  throw new Error("Pay-in-person payments are not captured by a processor. Record the payment at checkout.");
+}
+async function refundPaymentFunction() {
+  throw new Error("Pay-in-person payments are not refunded by a processor. Record a cash refund from the checkout receipt.");
+}
+async function getPaymentStatusFunction() {
+  throw new Error("Pay-in-person payments have no processor status to check.");
+}
+async function generatePaymentLinkFunction() {
+  return null;
+}
+var init_manual = __esm({
+  "features/integrations/payment/manual.ts"() {
+    "use strict";
+  }
+});
+
+// features/integrations/payment/stripe.ts
+var stripe_exports = {};
+__export(stripe_exports, {
+  capturePaymentFunction: () => capturePaymentFunction2,
+  createPaymentFunction: () => createPaymentFunction2,
+  generatePaymentLinkFunction: () => generatePaymentLinkFunction2,
+  getPaymentStatusFunction: () => getPaymentStatusFunction2,
+  handleWebhookFunction: () => handleWebhookFunction2,
+  refundPaymentFunction: () => refundPaymentFunction2,
+  stripeConfigured: () => stripeConfigured,
+  verifyStripeSignature: () => verifyStripeSignature
+});
+function stripeConfigured() {
+  return Boolean(process.env.STRIPE_SECRET_KEY);
+}
+function secretKey() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Card payments are not set up yet. Add the Stripe secret key in Settings \u2192 Payments, or take payment in person.");
+  return key;
+}
+function form(values) {
+  const body = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) if (value !== void 0 && value !== "") body.append(key, String(value));
+  return body;
+}
+async function stripe(path2, init = {}) {
+  const response = await fetch(`${API}${path2}`, {
+    method: init.method || "GET",
+    headers: {
+      Authorization: `Bearer ${secretKey()}`,
+      ...init.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
+      ...init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}
     },
-    addTicketLine: async (_, { data, idempotencyKey }, context) => {
-      const r = await runCommand(context, { name: "addTicketLine", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS], aggregateType: "TicketLine" }, (ctx) => addTicketLineTx(ctx, data));
-      return context.db.TicketLine.findOne({ where: { id: r.id } });
-    },
-    recordTruckWeight: async (_, { data, idempotencyKey }, context) => {
-      const r = await runCommand(context, { name: "recordTruckWeight", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => recordTruckWeightTx(ctx, data));
-      return { weighEventId: r.weighEventId, line: r.lineId ? await context.db.TicketLine.findOne({ where: { id: r.lineId } }) : null };
-    },
-    gradeTicketLine: async (_, { data, idempotencyKey }, context) => {
-      const r = await runCommand(context, { name: "gradeTicketLine", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS], aggregateType: "TicketLine" }, (ctx) => gradeTicketLineTx(ctx, data));
-      return context.db.TicketLine.findOne({ where: { id: r.id } });
-    },
-    splitTicketLine: async (_, args, context) => {
-      const r = await runCommand(context, { name: "splitTicketLine", input: { lineId: args.lineId, weight: args.weight, materialId: args.materialId }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => splitTicketLineTx(ctx, args));
-      return context.db.TicketLine.findOne({ where: { id: r.id } });
-    },
-    removeTicketLine: async (_, args, context) => {
-      const r = await runCommand(context, { name: "removeTicketLine", input: { lineId: args.lineId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => removeTicketLineTx(ctx, args));
-      return refetch(context, r.id);
-    },
-    updateTicketDetails: async (_, { data, idempotencyKey }, context) => {
-      const r = await runCommand(context, { name: "updateTicketDetails", input: data, idempotencyKey: cleanKey(idempotencyKey), permission: [...TICKET_USERS] }, (ctx) => updateTicketDetailsTx(ctx, data));
-      return refetch(context, r.id);
-    },
-    completeTicket: async (_, args, context) => {
-      const r = await runCommand(context, { name: "completeTicket", input: { ticketId: args.ticketId, overrideReason: args.overrideReason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: [...TICKET_USERS], aggregateType: "ScaleTicket" }, (ctx) => completeTicketTx(ctx, args));
-      return refetch(context, r.id);
-    },
-    voidTicket: async (_, args, context) => {
-      const r = await runCommand(context, { name: "voidTicket", input: { ticketId: args.ticketId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: ["canManageTickets", "canVoidTickets"], aggregateType: "ScaleTicket" }, (ctx) => voidTicketTx(ctx, args));
-      return refetch(context, r.id);
-    },
-    createAdjustmentTicket: async (_, args, context) => {
-      const r = await runCommand(context, { name: "createAdjustmentTicket", input: { ticketId: args.ticketId, reason: args.reason }, idempotencyKey: cleanKey(args.idempotencyKey), permission: MANAGER, aggregateType: "ScaleTicket" }, (ctx) => createAdjustmentTicketTx(ctx, args));
-      return refetch(context, r.id);
-    },
-    issueScaleKey: async (_, args, context) => runCommand(context, { name: "issueScaleKey", input: args, permission: "canManageSettings" }, (ctx) => issueScaleKeyTx(ctx, args))
-  },
-  Query: {
-    ticketComplianceChecklist: async (_, { ticketId }, context) => {
-      if (!hasFlag(context.session, "canAccessDashboard")) throw new CommandError("Staff only.", "FORBIDDEN");
-      const ticket = await context.sudo().prisma.scaleTicket.findUnique({ where: { id: ticketId } });
-      if (!ticket) refuse("Ticket not found.");
-      requireYard(context.session, ticket.yardId);
-      const { items } = await ticketComplianceChecklist(context.sudo().prisma, ticketId);
-      return items;
+    body: init.body,
+    redirect: "error"
+  });
+  const json4 = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(json4.error?.message || `Stripe request failed (${response.status}).`);
+  return json4;
+}
+function sessionStatus(session) {
+  if (session.payment_status === "paid" || session.payment_status === "no_payment_required") return "captured";
+  if (session.status === "expired") return "expired";
+  return "pending";
+}
+function asString2(value) {
+  return typeof value === "string" ? value : "";
+}
+async function createPaymentFunction2({ amount, currency, successUrl, cancelUrl, description, idempotencyKey, metadata, customerEmail }) {
+  const cents = Math.round(Number(amount));
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error("Payment amount must be greater than zero.");
+  const meta = metadata && typeof metadata === "object" ? metadata : {};
+  const session = await stripe("/checkout/sessions", {
+    method: "POST",
+    idempotencyKey: asString2(idempotencyKey) || void 0,
+    body: form({
+      mode: "payment",
+      success_url: asString2(successUrl),
+      cancel_url: asString2(cancelUrl),
+      .../^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(asString2(customerEmail)) ? { customer_email: asString2(customerEmail) } : {},
+      "line_items[0][quantity]": 1,
+      "line_items[0][price_data][currency]": asString2(currency || "usd").toLowerCase(),
+      "line_items[0][price_data][unit_amount]": cents,
+      "line_items[0][price_data][product_data][name]": asString2(description) || "Payment",
+      ...Object.fromEntries(Object.entries(meta).map(([key, value]) => [`metadata[${key}]`, asString2(value)])),
+      ...Object.fromEntries(Object.entries(meta).map(([key, value]) => [`payment_intent_data[metadata][${key}]`, asString2(value)]))
+    })
+  });
+  return { status: sessionStatus(session), id: session.id, url: session.url, data: { id: session.id, url: session.url, status: session.status, amount: session.amount_total, provider: "stripe" } };
+}
+async function getPaymentStatusFunction2({ paymentId }) {
+  const session = await stripe(`/checkout/sessions/${encodeURIComponent(asString2(paymentId))}?expand[]=payment_intent.latest_charge`);
+  const intent = session.payment_intent && typeof session.payment_intent === "object" ? session.payment_intent : null;
+  const charge = intent && intent.latest_charge && typeof intent.latest_charge === "object" ? intent.latest_charge : null;
+  const refundedAmount = charge ? charge.amount_refunded : 0;
+  let status2 = sessionStatus(session);
+  if (status2 === "captured" && refundedAmount > 0) status2 = refundedAmount >= (session.amount_total || 0) ? "refunded" : "partially_refunded";
+  return {
+    status: status2,
+    amount: session.amount_total,
+    currency: session.currency,
+    refundedAmount,
+    data: { id: session.id, status: session.status, paymentStatus: session.payment_status, paymentIntent: intent?.id || session.payment_intent, amount: session.amount_total }
+  };
+}
+async function capturePaymentFunction2(args) {
+  return getPaymentStatusFunction2(args);
+}
+async function refundPaymentFunction2({ paymentId, amount, idempotencyKey }) {
+  const session = await stripe(`/checkout/sessions/${encodeURIComponent(asString2(paymentId))}`);
+  const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!intentId) throw new Error("This payment has nothing to refund.");
+  const refund = await stripe("/refunds", {
+    method: "POST",
+    idempotencyKey: asString2(idempotencyKey) || void 0,
+    body: form({ payment_intent: intentId, amount: amount == null ? void 0 : Math.round(Number(amount)) })
+  });
+  return { status: refund.status === "succeeded" ? "refunded" : refund.status, id: refund.id, amount: refund.amount, failureMessage: refund.failure_reason || "", data: refund };
+}
+function verifyStripeSignature(rawBody, header, secret2, toleranceSeconds = 300, now = Date.now()) {
+  if (!header || !secret2) return false;
+  const parts = Object.fromEntries(header.split(",").map((p) => p.trim().split("=")).filter((p) => p.length === 2).map(([k, v]) => [k, v]));
+  const timestamp4 = Number(parts.t);
+  if (!Number.isFinite(timestamp4) || Math.abs(now / 1e3 - timestamp4) > toleranceSeconds) return false;
+  const expected = (0, import_node_crypto6.createHmac)("sha256", secret2).update(`${parts.t}.${rawBody}`, "utf8").digest();
+  const signatures = header.split(",").map((p) => p.trim()).filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
+  return signatures.some((sig) => {
+    if (!/^[a-f0-9]{64}$/i.test(sig)) return false;
+    const received = Buffer.from(sig, "hex");
+    return received.length === expected.length && (0, import_node_crypto6.timingSafeEqual)(received, expected);
+  });
+}
+async function handleWebhookFunction2({ event, headers, rawBody }) {
+  const secret2 = process.env.STRIPE_WEBHOOK_SECRET || "";
+  const signature = asString2(headers?.["stripe-signature"]);
+  if (!verifyStripeSignature(asString2(rawBody), signature, secret2)) return { isValid: false };
+  const record = event || {};
+  const object = record.data?.object || {};
+  const checkoutSessionId = object.object === "checkout.session" ? object.id : "";
+  return { isValid: true, eventId: record.id, type: record.type, checkoutSessionId, paymentIntentId: object.object === "payment_intent" ? object.id : object.payment_intent || "", metadata: object.metadata || {} };
+}
+var import_node_crypto6, API, generatePaymentLinkFunction2;
+var init_stripe = __esm({
+  "features/integrations/payment/stripe.ts"() {
+    "use strict";
+    import_node_crypto6 = require("node:crypto");
+    API = "https://api.stripe.com/v1";
+    generatePaymentLinkFunction2 = createPaymentFunction2;
+  }
+});
+
+// features/integrations/payment/index.ts
+function isPaymentProviderAdapterCode(value) {
+  return Object.prototype.hasOwnProperty.call(paymentProviderAdapters, value);
+}
+function getPaymentProviderRegistration(code) {
+  const bare = code.replace(/^pp_/, "");
+  return isPaymentProviderAdapterCode(bare) ? paymentProviderAdapters[bare] : null;
+}
+async function paymentAdapter(code) {
+  const registration = getPaymentProviderRegistration(code);
+  if (!registration) throw new Error(`Payment adapter ${code} is not registered.`);
+  return { registration, adapter: await registration.load() };
+}
+var paymentProviderAdapters;
+var init_payment = __esm({
+  "features/integrations/payment/index.ts"() {
+    "use strict";
+    paymentProviderAdapters = {
+      manual: { load: () => Promise.resolve().then(() => (init_manual(), manual_exports)), settlement: "offline", webhook: null },
+      stripe: { load: () => Promise.resolve().then(() => (init_stripe(), stripe_exports)), settlement: "processor", webhook: { secretEnv: "STRIPE_WEBHOOK_SECRET", signatureHeader: "stripe-signature" } }
+    };
+  }
+});
+
+// features/keystone/lib/paymentWebhookSecurity.ts
+function paymentWebhookPayloadHash(rawBody) {
+  return (0, import_node_crypto7.createHash)("sha256").update(rawBody).digest("hex");
+}
+var import_node_crypto7;
+var init_paymentWebhookSecurity = __esm({
+  "features/keystone/lib/paymentWebhookSecurity.ts"() {
+    "use strict";
+    import_node_crypto7 = require("node:crypto");
+  }
+});
+
+// features/keystone/commands/money.ts
+var money_exports = {};
+__export(money_exports, {
+  activeCardProvider: () => activeCardProvider,
+  approveDrawerCloseTx: () => approveDrawerCloseTx,
+  approveSettlementTx: () => approveSettlementTx,
+  buildSettlementTx: () => buildSettlementTx,
+  cancelPayoutTx: () => cancelPayoutTx,
+  countDrawerTx: () => countDrawerTx,
+  createCardSessionTx: () => createCardSessionTx,
+  drawerExpectedCents: () => drawerExpectedCents,
+  finishRefund: () => finishRefund,
+  invoiceAccountChargesTx: () => invoiceAccountChargesTx,
+  moneyMutationDefs: () => moneyMutationDefs,
+  moneyQueryDefs: () => moneyQueryDefs,
+  moneyResolvers: () => moneyResolvers,
+  moneyTypeDefs: () => moneyTypeDefs,
+  moveDrawerCashTx: () => moveDrawerCashTx,
+  openDrawerSessionTx: () => openDrawerSessionTx,
+  payPayoutTx: () => payPayoutTx,
+  processPaymentWebhook: () => processPaymentWebhook,
+  publicBaseUrl: () => publicBaseUrl,
+  reconcileCardSession: () => reconcileCardSession,
+  recordInvoicePaymentTx: () => recordInvoicePaymentTx,
+  recountDrawerTx: () => recountDrawerTx,
+  reserveRefundTx: () => reserveRefundTx,
+  returnPayoutTx: () => returnPayoutTx,
+  runProviderRefund: () => runProviderRefund,
+  startProviderCheckout: () => startProviderCheckout,
+  voidInvoiceTx: () => voidInvoiceTx,
+  voidSettlementTx: () => voidSettlementTx
+});
+async function drawerExpectedCents(tx, sessionId) {
+  const events = await tx.cashDrawerEvent.findMany({ where: { sessionId }, select: { kind: true, amountCents: true } });
+  return events.reduce((sum, e) => sum + (e.kind === "payout" || e.kind === "drop" ? -e.amountCents : e.amountCents), 0);
+}
+async function lockOpenDrawerSession(ctx, sessionId, { mine = true } = {}) {
+  const row = await lockRow(ctx.tx, "CashDrawerSession", sessionId);
+  if (!row) refuse("Drawer session not found.");
+  if (row.status !== "open") refuse("This drawer session is not open.");
+  if (mine && row.cashier !== ctx.actorId && !hasFlag(ctx.session, "canManageCashDrawers")) refuse("This is another cashier\u2019s drawer.");
+  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: row.drawer } });
+  requireYard(ctx.session, drawer?.yardId);
+  return { row, drawer };
+}
+async function drawerEvent(ctx, sessionId, kind, amountCents, referenceKey, extra = {}) {
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) refuse("The amount must be above zero.");
+  await ctx.tx.cashDrawerEvent.create({ data: { sessionId, kind, amountCents, referenceKey, createdById: ctx.actorId, note: "", ...extra } });
+  const expected = await drawerExpectedCents(ctx.tx, sessionId);
+  await ctx.tx.cashDrawerSession.update({ where: { id: sessionId }, data: { expectedCents: expected } });
+  return expected;
+}
+async function openDrawerSessionTx(ctx, input) {
+  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: input.drawerId } });
+  if (!drawer || !drawer.isActive) refuse("Drawer not found.");
+  requireYard(ctx.session, drawer.yardId);
+  const float = Math.trunc(Number(input.openingFloatCents));
+  if (!Number.isSafeInteger(float) || float < 0) refuse("Count the opening float.");
+  if (await ctx.tx.cashDrawerSession.findFirst({ where: { drawerId: drawer.id, status: { in: ["open", "counting"] } } })) refuse("This drawer already has an open session.");
+  if (await ctx.tx.cashDrawerSession.findFirst({ where: { cashierId: ctx.actorId, status: { in: ["open", "counting"] } } })) refuse("You already have a drawer open.");
+  const session = await ctx.tx.cashDrawerSession.create({ data: { drawerId: drawer.id, cashierId: ctx.actorId, status: "open", openingFloatCents: float, expectedCents: float, openedAt: ctx.now } });
+  if (float > 0) await ctx.tx.cashDrawerEvent.create({ data: { sessionId: session.id, kind: "open", amountCents: float, referenceKey: `drawer:${session.id}:open`, createdById: ctx.actorId, note: "Opening float" } });
+  await ctx.audit({ eventType: "drawer.opened", aggregateType: "CashDrawerSession", aggregateId: session.id, yardId: drawer.yardId, after: { openingFloatCents: float } });
+  return session;
+}
+async function moveDrawerCashTx(ctx, input, key) {
+  if (input.kind !== "add" && input.kind !== "drop") refuse("Choose add or drop.");
+  const { row, drawer } = await lockOpenDrawerSession(ctx, input.sessionId);
+  const amount = Math.trunc(Number(input.amountCents));
+  if (input.kind === "drop" && amount > row.expectedCents) refuse("You cannot drop more cash than the drawer holds.");
+  const expected = await drawerEvent(ctx, row.id, input.kind, amount, `drawer:${row.id}:${input.kind}:${key}`, { note: input.note || "" });
+  await ctx.audit({ eventType: `drawer.${input.kind}`, aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer.yardId, after: { amountCents: amount, expectedCents: expected } });
+  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
+}
+async function countDrawerTx(ctx, input) {
+  const { row, drawer } = await lockOpenDrawerSession(ctx, input.sessionId);
+  const counted = Math.trunc(Number(input.countedCents));
+  if (!Number.isSafeInteger(counted) || counted < 0) refuse("Enter the counted cash.");
+  const expected = await drawerExpectedCents(ctx.tx, row.id);
+  const variance = counted - expected;
+  const closes = variance === 0;
+  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "open", { status: closes ? "closed" : "counting", countedCents: counted, varianceCents: variance, expectedCents: expected, ...closes ? { closedAt: ctx.now } : {} });
+  await ctx.audit({ eventType: closes ? "drawer.closed" : "drawer.counted", aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer.yardId, after: { countedCents: counted, expectedCents: expected, varianceCents: variance } });
+  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
+}
+async function approveDrawerCloseTx(ctx, input) {
+  const row = await lockRow(ctx.tx, "CashDrawerSession", input.sessionId);
+  if (!row) refuse("Drawer session not found.");
+  const drawer = await ctx.tx.cashDrawer.findUnique({ where: { id: row.drawer } });
+  requireYard(ctx.session, drawer?.yardId);
+  if (row.status !== "counting") refuse("Only a counted drawer with a variance waits for approval.");
+  const note = String(input.note || "").trim();
+  if (note.length < 3) refuse("Write a note explaining the variance.");
+  if (row.cashier === ctx.actorId && !hasFlag(ctx.session, "canManageSettings")) refuse("Another manager must approve your own drawer variance.");
+  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "counting", { status: "closed", closedAt: ctx.now, approvedById: ctx.actorId, approvalNote: note });
+  await ctx.audit({ eventType: "drawer.variance_approved", aggregateType: "CashDrawerSession", aggregateId: row.id, yardId: drawer?.yardId, after: { varianceCents: row.varianceCents }, reason: note });
+  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
+}
+async function recountDrawerTx(ctx, input) {
+  const row = await lockRow(ctx.tx, "CashDrawerSession", input.sessionId);
+  if (!row || row.status !== "counting") refuse("Only a counted drawer can be recounted.");
+  if (row.cashier !== ctx.actorId && !hasFlag(ctx.session, "canManageCashDrawers")) refuse("This is another cashier\u2019s drawer.");
+  await compareAndSet(ctx.tx, "cashDrawerSession", row.id, "counting", { status: "open", countedCents: null, varianceCents: null });
+  return ctx.tx.cashDrawerSession.findUnique({ where: { id: row.id } });
+}
+async function cashPaidToday(tx, payout, now) {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const where = { status: "paid", method: "cash", paidAt: { gte: start }, id: { not: payout.id } };
+  if (payout.sellerId) where.sellerId = payout.sellerId;
+  else if (payout.accountId) where.accountId = payout.accountId;
+  else return 0;
+  const agg = await tx.payout.aggregate({ where, _sum: { amountCents: true } });
+  return agg._sum.amountCents || 0;
+}
+async function payPayoutTx(ctx, input) {
+  const { tx, now } = ctx;
+  await refreshDuePayouts(tx, now, { payoutId: input.payoutId });
+  const payout = await lockRow(tx, "Payout", input.payoutId);
+  if (!payout) refuse("Payout not found.");
+  const ticket = payout.ticket ? await tx.scaleTicket.findUnique({ where: { id: payout.ticket } }) : null;
+  const yardId = ticket?.yardId || null;
+  if (yardId) requireYard(ctx.session, yardId);
+  if (!hasFlag(ctx.session, "canPaySellers") && !payout.settlement) throw new CommandError("You do not have permission to do this.", "FORBIDDEN");
+  if (payout.status === "paid") refuse("This payout is already paid.");
+  if (payout.status === "held") {
+    if (await hasPoliceHold(tx, payout.ticket)) refuse("A police hold is on this ticket. The payout cannot be paid.");
+    refuse(`This payout is held until ${new Date(payout.releaseAt).toISOString()}.`);
+  }
+  if (payout.status !== "ready") refuse(`This payout is ${payout.status}.`);
+  if (await hasPoliceHold(tx, payout.ticket)) refuse("A police hold is on this ticket. The payout cannot be paid.");
+  const allowed = Array.isArray(payout.allowedMethods) && payout.allowedMethods.length ? payout.allowedMethods : ["cash", "check", "transfer"];
+  if (!allowed.includes(input.method)) refuse(`This payout can be paid only by ${allowed.join(" or ")}.`);
+  const data = { status: "paid", method: input.method, paidById: ctx.actorId, paidAt: now };
+  let cashCents = payout.amountCents;
+  if (input.method === "cash") {
+    if (!input.drawerSessionId) refuse("Open your drawer to pay cash.");
+    const { row } = await lockOpenDrawerSession(ctx, input.drawerSessionId);
+    const { profile } = yardId ? await yardRules(tx, yardId) : { profile: {} };
+    if (profile.cashRounding === "nickel_up") cashCents = roundCashUpToNickel(payout.amountCents);
+    if (profile.cashLimitPerTicketCents && cashCents > profile.cashLimitPerTicketCents) refuse(`Cash over ${(profile.cashLimitPerTicketCents / 100).toFixed(2)} per ticket is not allowed here. Pay by check or transfer.`);
+    if (profile.cashLimitPerDayCents && await cashPaidToday(tx, payout, now) + cashCents > profile.cashLimitPerDayCents) refuse("This seller has reached today\u2019s cash limit. Pay by check or transfer.");
+    const expected = await drawerExpectedCents(tx, row.id);
+    if (cashCents > expected) refuse(`The drawer holds ${(expected / 100).toFixed(2)}; add cash from the safe or pay by check.`);
+    data.drawerSessionId = row.id;
+  } else if (input.method === "check") {
+    const checkNumber = String(input.checkNumber || "").trim();
+    if (!checkNumber) refuse("Enter the check number.");
+    data.checkNumber = checkNumber;
+    data.bankAccountLabel = String(input.bankAccountLabel || "Operating").trim();
+    const used = await tx.payout.findFirst({ where: { checkNumber, bankAccountLabel: data.bankAccountLabel, id: { not: payout.id } } });
+    if (used) refuse(`Check ${checkNumber} on ${data.bankAccountLabel} is already used.`);
+  } else {
+    const reference = String(input.transferReference || "").trim();
+    if (!reference) refuse("Enter the bank transfer reference.");
+    data.transferReference = reference;
+  }
+  await compareAndSet(tx, "payout", payout.id, "ready", data, "This payout was just paid by someone else.");
+  if (input.method === "cash") {
+    await drawerEvent(ctx, String(data.drawerSessionId), "payout", cashCents, `payout:${payout.id}`, { payoutId: payout.id, ticketId: payout.ticket, note: cashCents !== payout.amountCents ? `Rounded up from ${payout.amountCents} cents` : "" });
+  }
+  await ctx.audit({ eventType: "payout.paid", aggregateType: "Payout", aggregateId: payout.id, yardId, after: { method: input.method, amountCents: payout.amountCents, cashCents: input.method === "cash" ? cashCents : void 0, checkNumber: data.checkNumber, transferReference: data.transferReference } });
+  if (payout.ticket) await maybeSettleTicket(tx, payout.ticket, now);
+  if (payout.settlement) await settleIfPaid(ctx, payout.settlement);
+  return tx.payout.findUnique({ where: { id: payout.id } });
+}
+async function returnPayoutTx(ctx, input) {
+  const reason = String(input.reason || "").trim();
+  if (reason.length < 3) refuse("Give the reason the payment came back.");
+  const payout = await lockRow(ctx.tx, "Payout", input.payoutId);
+  if (!payout) refuse("Payout not found.");
+  if (payout.status !== "paid") refuse("Only a paid payout can be returned.");
+  if (payout.method === "cash") refuse("A cash payout cannot be returned; record cash received with an adjustment ticket.");
+  await compareAndSet(ctx.tx, "payout", payout.id, "paid", { status: "returned", returnReason: reason });
+  const replacement = await ctx.tx.payout.create({
+    data: {
+      ticketId: payout.ticket,
+      settlementId: payout.settlement,
+      sellerId: payout.seller,
+      accountId: payout.account,
+      amountCents: payout.amountCents,
+      status: "ready",
+      allowedMethods: payout.allowedMethods,
+      mailToAddress: payout.mailToAddress,
+      replacesId: payout.id
+    }
+  });
+  const lines = await ctx.tx.ticketLine.findMany({ where: { payouts: { some: { id: payout.id } } }, select: { id: true } });
+  if (lines.length) await ctx.tx.payout.update({ where: { id: replacement.id }, data: { lines: { connect: lines } } });
+  await ctx.audit({ eventType: "payout.returned", aggregateType: "Payout", aggregateId: payout.id, after: { replacementId: replacement.id }, reason });
+  return replacement;
+}
+async function cancelPayoutTx(ctx, input) {
+  const reason = String(input.reason || "").trim();
+  if (reason.length < 3) refuse("Give a reason.");
+  const payout = await lockRow(ctx.tx, "Payout", input.payoutId);
+  if (!payout) refuse("Payout not found.");
+  await compareAndSet(ctx.tx, "payout", payout.id, ["ready", "held", "pending"], { status: "cancelled", cancelReason: reason }, "Only an unpaid payout can be cancelled.");
+  await ctx.audit({ eventType: "payout.cancelled", aggregateType: "Payout", aggregateId: payout.id, reason });
+  return ctx.tx.payout.findUnique({ where: { id: payout.id } });
+}
+async function applyPaymentToInvoice(ctx, invoiceId, amountCents) {
+  const invoice = await lockRow(ctx.tx, "Invoice", invoiceId);
+  if (!invoice) refuse("Invoice not found.");
+  if (invoice.status === "void") refuse("This invoice is void.");
+  if (invoice.status === "paid") refuse("This invoice is already paid.");
+  const balance = invoice.totalCents - invoice.paidCents;
+  if (amountCents > balance) refuse(`The balance due is ${(balance / 100).toFixed(2)}.`);
+  const paid = invoice.paidCents + amountCents;
+  const status2 = paid >= invoice.totalCents ? "paid" : "partially_paid";
+  await compareAndSet(ctx.tx, "invoice", invoice.id, ["open", "partially_paid"], { paidCents: paid, status: status2 });
+  if (status2 === "paid") await afterInvoicePaid(ctx, { ...invoice, id: invoice.id, status: status2, paidCents: paid });
+  return status2;
+}
+async function afterInvoicePaid(ctx, invoice) {
+  const full = await ctx.tx.invoice.findUnique({ where: { id: invoice.id } });
+  if (full.kind === "sale") await afterSaleInvoicePaid(ctx.tx, full, ctx.now);
+  if (full.ticketId) await maybeSettleTicket(ctx.tx, full.ticketId, ctx.now);
+  if (full.settlementId) await settleIfPaid(ctx, full.settlementId);
+  if (full.kind === "service" || full.serviceRequestId) {
+    const request = await ctx.tx.serviceRequest.findFirst({ where: { OR: [{ invoiceId: full.id }, ...full.serviceRequestId ? [{ id: full.serviceRequestId }] : []] } });
+    if (request?.status === "awaiting_payment") await ctx.tx.serviceRequest.updateMany({ where: { id: request.id, status: "awaiting_payment" }, data: { status: "requested" } });
+  }
+  await ctx.tx.accountCharge.updateMany({ where: { invoiceLine: { invoiceId: full.id }, status: "invoiced" }, data: { status: "settled" } });
+}
+async function recordInvoicePaymentTx(ctx, input, key) {
+  const amount = Math.trunc(Number(input.amountCents));
+  if (!Number.isSafeInteger(amount) || amount <= 0) refuse("The amount must be above zero.");
+  if (!["wire", "ach", "check", "cash"].includes(input.method)) refuse("Choose wire, ACH, check or cash.");
+  const reference = String(input.reference || "").trim();
+  if (input.method !== "cash" && !reference) refuse("Enter the payment reference (wire, ACH or check number).");
+  const status2 = await applyPaymentToInvoice(ctx, input.invoiceId, amount);
+  const payment = await ctx.tx.payment.create({
+    data: { invoiceId: input.invoiceId, method: input.method, amountCents: amount, reference, referenceKey: `manual:${input.method}:${reference || key}:${input.invoiceId}`, receivedAt: input.receivedAt ? new Date(input.receivedAt) : ctx.now, recordedById: ctx.actorId, status: "succeeded" }
+  }).catch((error) => {
+    if (error?.code === "P2002") refuse("This payment reference is already recorded on this invoice.");
+    throw error;
+  });
+  if (input.method === "cash") {
+    if (!input.drawerSessionId) refuse("Open your drawer to take cash.");
+    const { row } = await lockOpenDrawerSession(ctx, input.drawerSessionId);
+    const invoice = await ctx.tx.invoice.findUnique({ where: { id: input.invoiceId } });
+    await drawerEvent(ctx, row.id, "collect", amount, `payment:${payment.id}`, { ticketId: invoice.ticketId, note: `Invoice ${invoice.number}` });
+    if (invoice.ticketId) {
+      await ctx.tx.$executeRawUnsafe(`UPDATE "ScaleTicket" SET "collectedCents" = "collectedCents" + $1 WHERE "id" = $2`, amount, invoice.ticketId);
+      await maybeSettleTicket(ctx.tx, invoice.ticketId, ctx.now);
     }
   }
+  await ctx.audit({ eventType: "invoice.payment_recorded", aggregateType: "Invoice", aggregateId: input.invoiceId, after: { paymentId: payment.id, method: input.method, amountCents: amount, reference, status: status2 } });
+  return payment;
+}
+async function voidInvoiceTx(ctx, input) {
+  const reason = String(input.reason || "").trim();
+  if (reason.length < 3) refuse("Give a reason.");
+  const invoice = await lockRow(ctx.tx, "Invoice", input.invoiceId);
+  if (!invoice) refuse("Invoice not found.");
+  if (invoice.paidCents > 0) refuse("Money was received on this invoice; refund it first.");
+  await compareAndSet(ctx.tx, "invoice", invoice.id, "open", { status: "void", voidReason: reason }, "Only an open invoice can be voided.");
+  await ctx.tx.accountCharge.updateMany({ where: { invoiceLine: { invoiceId: invoice.id }, status: "invoiced" }, data: { status: "open", invoiceLineId: null } });
+  await ctx.audit({ eventType: "invoice.voided", aggregateType: "Invoice", aggregateId: invoice.id, reason });
+  return ctx.tx.invoice.findUnique({ where: { id: invoice.id } });
+}
+async function invoiceAccountChargesTx(ctx, input) {
+  const account = await ctx.tx.account.findUnique({ where: { id: input.accountId } });
+  if (!account) refuse("Account not found.");
+  const charges = await ctx.tx.accountCharge.findMany({ where: { accountId: account.id, status: "open", settlementId: null } });
+  if (!charges.length) refuse("This account has no open charges.");
+  const total = charges.reduce((s, c) => s + c.amountCents, 0);
+  if (total <= 0) refuse("The open charges do not add up to an amount due.");
+  const number = await ctx.sequence("business", "invoice");
+  const invoice = await ctx.tx.invoice.create({ data: { number, accountId: account.id, kind: "service", status: "open", subtotalCents: total, taxCents: 0, totalCents: total, dueOn: new Date(ctx.now.getTime() + Number(input.netDays ?? account.netDays ?? 30) * 864e5) } });
+  for (const charge of charges) {
+    const line = await ctx.tx.invoiceLine.create({ data: { invoiceId: invoice.id, description: charge.description || charge.kind, amountCents: charge.amountCents, kind: "fee" } });
+    const won = await ctx.tx.accountCharge.updateMany({ where: { id: charge.id, status: "open" }, data: { status: "invoiced", invoiceLineId: line.id } });
+    if (won.count !== 1) refuse("A charge changed while invoicing. Try again.");
+  }
+  await ctx.audit({ eventType: "invoice.issued", aggregateType: "Invoice", aggregateId: invoice.id, after: { totalCents: total, charges: charges.length } });
+  return invoice;
+}
+function publicBaseUrl() {
+  return (process.env.PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000")).replace(/\/$/, "");
+}
+async function activeCardProvider(tx) {
+  const provider = await tx.paymentProvider.findFirst({ where: { code: "pp_stripe", isInstalled: true } });
+  if (!provider) refuse("Card payments are not switched on. Install the Stripe provider in Settings \u2192 Payments.");
+  return provider;
+}
+async function createCardSessionTx(ctx, target, key) {
+  const { tx } = ctx;
+  let amountCents = 0;
+  let description = "";
+  let payerEmail = "";
+  if (target.invoiceId) {
+    const invoice = await lockRow(tx, "Invoice", target.invoiceId);
+    if (!invoice || !["open", "partially_paid"].includes(invoice.status)) refuse("This invoice is not open.");
+    amountCents = invoice.totalCents - invoice.paidCents;
+    description = `Invoice ${invoice.number}`;
+  } else if (target.serviceRequestId) {
+    const request = await lockRow(tx, "ServiceRequest", target.serviceRequestId);
+    if (!request || request.status !== "awaiting_payment") refuse("This request has nothing to pay.");
+    amountCents = request.feeCents;
+    description = `Service request ${request.number}`;
+  } else refuse("Choose what to pay.");
+  if (amountCents <= 0) refuse("Nothing is due.");
+  const existing = await tx.paymentSession.findFirst({ where: { ...target.invoiceId ? { invoiceId: target.invoiceId } : { serviceRequestId: target.serviceRequestId }, status: "pending", amountCents, expiresAt: { gt: ctx.now } } });
+  if (existing?.providerPaymentId) return { session: existing, reuse: true, description, payerEmail };
+  const provider = await activeCardProvider(tx);
+  const settings = await businessSettings(tx);
+  const session = existing || await tx.paymentSession.create({
+    data: {
+      providerId: provider.id,
+      invoiceId: target.invoiceId || null,
+      serviceRequestId: target.serviceRequestId || null,
+      payerId: ctx.actorId,
+      amountCents,
+      currencyCode: settings.currencyCode || "USD",
+      status: "pending",
+      idempotencyKeyHash: hashKey(`card-session:${key}`),
+      expiresAt: new Date(ctx.now.getTime() + 23 * 36e5)
+    }
+  });
+  if (ctx.actorId) payerEmail = (await tx.user.findUnique({ where: { id: ctx.actorId } }))?.email || "";
+  return { session, reuse: false, description, payerEmail };
+}
+async function startProviderCheckout(prisma, sessionId, input) {
+  const session = await prisma.paymentSession.findUnique({ where: { id: sessionId }, include: { provider: true } });
+  if (session.providerPaymentId) {
+    const meta = session.metadata || {};
+    return { sessionId, url: meta.url || null };
+  }
+  const { adapter } = await paymentAdapter(session.provider.code);
+  const base = publicBaseUrl();
+  const sep = input.returnPath.includes("?") ? "&" : "?";
+  const result = await adapter.createPaymentFunction({
+    provider: { code: session.provider.code },
+    amount: session.amountCents,
+    currency: session.currencyCode,
+    description: input.description,
+    customerEmail: input.payerEmail,
+    idempotencyKey: `recycling-session-${session.id}`,
+    metadata: { paymentSessionId: session.id },
+    successUrl: `${base}${input.returnPath}${sep}payment=${session.id}`,
+    cancelUrl: `${base}${input.returnPath}${sep}payment=${session.id}&cancelled=1`
+  });
+  await prisma.paymentSession.updateMany({ where: { id: session.id, providerPaymentId: null }, data: { providerPaymentId: result.id, metadata: { url: result.url } } });
+  return { sessionId, url: result.url };
+}
+async function reconcileCardSession(context, sessionId) {
+  const prisma = context.sudo().prisma;
+  const session = await prisma.paymentSession.findUnique({ where: { id: sessionId }, include: { provider: true } });
+  if (!session) throw new CommandError("Payment not found.", "NOT_FOUND");
+  const registration = getPaymentProviderRegistration(session.provider?.code || "");
+  if (!registration || registration.settlement !== "processor" || !session.providerPaymentId) return session;
+  if (!["pending", "requires_action", "authorized"].includes(session.status)) return session;
+  const { adapter } = await paymentAdapter(session.provider.code);
+  const remote = await adapter.getPaymentStatusFunction({ provider: { code: session.provider.code }, paymentId: session.providerPaymentId });
+  const observed = String(remote.status || "");
+  if (remote.amount != null && Number(remote.amount) !== session.amountCents) throw new CommandError("The provider reported a different amount. Review this payment with the provider.");
+  const next = observed === "expired" ? "cancelled" : observed === "refunded" || observed === "partially_refunded" ? "captured" : observed;
+  if (!SESSION_FORWARD[session.status]?.includes(next)) return session;
+  return runCommand(context.sudo(), { name: "captureCardSession", input: { sessionId }, idempotencyKey: `${sessionId}:${next}` }, async (ctx) => {
+    const row = await lockRow(ctx.tx, "PaymentSession", sessionId);
+    if (!SESSION_FORWARD[row.status]?.includes(next)) return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
+    if (next !== "captured") {
+      await compareAndSet(ctx.tx, "paymentSession", sessionId, row.status, { status: next });
+      return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
+    }
+    await compareAndSet(ctx.tx, "paymentSession", sessionId, row.status, { status: "captured", capturedAt: ctx.now, capturedCents: row.amountCents });
+    const payment = await ctx.tx.payment.create({ data: { invoiceId: row.invoice, sessionId, method: "card", amountCents: row.amountCents, reference: row.providerPaymentId, referenceKey: `card:${row.providerPaymentId}`, receivedAt: ctx.now, status: "succeeded" } });
+    if (row.invoice) {
+      const invoice = await lockRow(ctx.tx, "Invoice", row.invoice);
+      const room = invoice.totalCents - invoice.paidCents;
+      if (invoice.status === "void" || room < row.amountCents) {
+        await ctx.audit({ eventType: "payment.overpaid", aggregateType: "PaymentSession", aggregateId: sessionId, after: { invoiceId: row.invoice, amountCents: row.amountCents, balanceCents: room }, reason: "Card payment captured after the invoice was settled or voided; refund it." });
+      } else {
+        await applyPaymentToInvoice(ctx, row.invoice, row.amountCents);
+      }
+    }
+    if (row.serviceRequest) {
+      await ctx.tx.serviceRequest.updateMany({ where: { id: row.serviceRequest, status: "awaiting_payment" }, data: { status: "requested" } });
+    }
+    await ctx.audit({ eventType: "payment.captured", aggregateType: "PaymentSession", aggregateId: sessionId, after: { paymentId: payment.id, amountCents: row.amountCents } });
+    return ctx.tx.paymentSession.findUnique({ where: { id: sessionId } });
+  });
+}
+async function processPaymentWebhook(context, input) {
+  const prisma = context.sudo().prisma;
+  const code = input.providerCode.startsWith("pp_") ? input.providerCode : `pp_${input.providerCode}`;
+  const registration = getPaymentProviderRegistration(code);
+  if (!registration?.webhook) return { ok: false, status: 404, error: "Unknown provider." };
+  const provider = await prisma.paymentProvider.findFirst({ where: { code, isInstalled: true } });
+  if (!provider) return { ok: false, status: 404, error: "Provider is not installed." };
+  let rawText;
+  let event;
+  try {
+    rawText = new TextDecoder("utf-8", { fatal: true }).decode(input.rawBody);
+    event = JSON.parse(rawText);
+  } catch {
+    return { ok: false, status: 400, error: "Body is not JSON." };
+  }
+  const { adapter } = await paymentAdapter(code);
+  const verdict = await adapter.handleWebhookFunction({ provider: { code }, event, headers: input.headers, rawBody: rawText });
+  if (!verdict?.isValid) return { ok: false, status: 400, error: "Signature is invalid." };
+  const eventId = String(event?.id || "");
+  if (!eventId) return { ok: false, status: 400, error: "Missing event id." };
+  const payloadHash = paymentWebhookPayloadHash(input.rawBody);
+  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { providerEventId: `${code}:${eventId}` } });
+  if (existing) return { ok: existing.payloadHash === payloadHash, status: existing.payloadHash === payloadHash ? 200 : 409, replayed: true };
+  let sessionId = String(verdict.metadata?.paymentSessionId || "");
+  if (!sessionId && verdict.checkoutSessionId) sessionId = (await prisma.paymentSession.findFirst({ where: { providerPaymentId: verdict.checkoutSessionId } }))?.id || "";
+  let result = { ignored: true };
+  if (sessionId) {
+    const session = await reconcileCardSession(context, sessionId);
+    result = { paymentSessionId: sessionId, status: session?.status };
+  }
+  try {
+    await prisma.paymentWebhookEvent.create({ data: { provider: code, providerEventId: `${code}:${eventId}`, type: String(event?.type || ""), payloadHash, processedAt: /* @__PURE__ */ new Date(), result } });
+  } catch (error) {
+    if (error?.code !== "P2002") throw error;
+    return { ok: true, status: 200, replayed: true };
+  }
+  return { ok: true, status: 200, replayed: false, result };
+}
+async function reserveRefundTx(ctx, input, key) {
+  const amount = Math.trunc(Number(input.amountCents));
+  if (!Number.isSafeInteger(amount) || amount <= 0) refuse("The refund must be above zero.");
+  const reason = String(input.reason || "").trim();
+  if (reason.length < 3) refuse("Give a reason for the refund.");
+  const payment = await lockRow(ctx.tx, "Payment", input.paymentId);
+  if (!payment || payment.status !== "succeeded") refuse("Payment not found.");
+  const pending = await ctx.tx.refund.aggregate({ where: { paymentId: payment.id, status: "pending" }, _sum: { amountCents: true } });
+  const room = payment.amountCents - payment.refundedCents - (pending._sum.amountCents || 0);
+  if (amount > room) refuse(`At most ${(room / 100).toFixed(2)} can be refunded on this payment.`);
+  const refund = await ctx.tx.refund.create({ data: { paymentId: payment.id, sessionId: payment.session, amountCents: amount, reason, status: "pending", claimId: input.claimId || null, serviceRequestId: input.serviceRequestId || null, createdById: ctx.actorId, idempotencyKeyHash: hashKey(`refund:${key}`) } });
+  if (payment.method !== "card") {
+    await finishRefund(ctx, refund.id, { ok: true, providerRefundId: null });
+  }
+  await ctx.audit({ eventType: "refund.created", aggregateType: "Refund", aggregateId: refund.id, after: { paymentId: payment.id, amountCents: amount, method: payment.method }, reason });
+  return ctx.tx.refund.findUnique({ where: { id: refund.id } });
+}
+async function finishRefund(ctx, refundId, outcome) {
+  const refund = await lockRow(ctx.tx, "Refund", refundId);
+  if (!refund || refund.status !== "pending") return;
+  if (!outcome.ok) {
+    await compareAndSet(ctx.tx, "refund", refundId, "pending", { status: "failed", failureMessage: outcome.failureMessage || "The provider refused the refund." });
+    return;
+  }
+  await compareAndSet(ctx.tx, "refund", refundId, "pending", { status: "succeeded", providerRefundId: outcome.providerRefundId });
+  const payment = await lockRow(ctx.tx, "Payment", refund.payment);
+  await ctx.tx.payment.update({ where: { id: payment.id }, data: { refundedCents: payment.refundedCents + refund.amountCents } });
+  if (payment.session) {
+    const s = await lockRow(ctx.tx, "PaymentSession", payment.session);
+    const refunded = s.refundedCents + refund.amountCents;
+    await ctx.tx.paymentSession.update({ where: { id: s.id }, data: { refundedCents: refunded, status: refunded >= s.capturedCents ? "refunded" : "partially_refunded" } });
+  }
+  if (payment.invoice && !refund.claim) {
+    const invoice = await lockRow(ctx.tx, "Invoice", payment.invoice);
+    await ctx.tx.invoice.update({ where: { id: invoice.id }, data: { refundedCents: invoice.refundedCents + refund.amountCents } });
+  }
+}
+async function runProviderRefund(context, refundId) {
+  const prisma = context.sudo().prisma;
+  const refund = await prisma.refund.findUnique({ where: { id: refundId }, include: { session: { include: { provider: true } } } });
+  if (!refund || refund.status !== "pending" || !refund.session?.providerPaymentId) return refund;
+  const { adapter } = await paymentAdapter(refund.session.provider.code);
+  let outcome;
+  try {
+    const result = await adapter.refundPaymentFunction({ provider: { code: refund.session.provider.code }, paymentId: refund.session.providerPaymentId, amount: refund.amountCents, idempotencyKey: `recycling-refund-${refund.id}` });
+    outcome = { ok: result.status === "refunded" || result.status === "pending", providerRefundId: result.id || null, failureMessage: result.failureMessage };
+  } catch (error) {
+    outcome = { ok: false, providerRefundId: null, failureMessage: error instanceof Error ? error.message : String(error) };
+  }
+  await runCommand(context.sudo(), { name: "finishRefund", input: { refundId }, idempotencyKey: `finish:${refundId}` }, async (ctx) => {
+    await finishRefund(ctx, refundId, outcome);
+    return { id: refundId };
+  });
+  return prisma.refund.findUnique({ where: { id: refundId } });
+}
+async function buildSettlementTx(ctx, input) {
+  const { tx } = ctx;
+  const account = await tx.account.findUnique({ where: { id: input.accountId } });
+  if (!account) refuse("Account not found.");
+  const start = new Date(input.periodStart);
+  const end = new Date(input.periodEnd);
+  const dayOnly = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
+  const days = dayOnly(input.periodStart) && dayOnly(input.periodEnd);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || (days ? end < start : end <= start)) refuse("The period is not valid.");
+  const zone = (await businessSettings(tx))?.timezone || "America/New_York";
+  const localDay = (d) => startOfLocalDay(new Date(d.getTime() + 12 * 36e5), zone);
+  const from = days ? localDay(start) : start;
+  const until = days ? new Date(localDay(end).getTime() + 26 * 36e5) : end;
+  await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", "recycling-settlement", account.id);
+  const tickets = await tx.scaleTicket.findMany({ where: { accountId: account.id, paymentMode: "on_account", status: "completed", settlementId: null, completedAt: { gte: from, lt: days ? startOfLocalDay(until, zone) : until } } });
+  const charges = await tx.accountCharge.findMany({ where: { accountId: account.id, status: "open", settlementId: null, OR: [{ serviceDate: null }, { serviceDate: { lt: days ? startOfLocalDay(until, zone) : until } }] } });
+  const donations = account.isNonprofit ? await tx.donation.findMany({ where: { accountId: account.id, status: "credited", settlementId: null, kind: "payout_donation" } }) : [];
+  if (!tickets.length && !charges.length && !donations.length) refuse("Nothing is due for this account in that period.");
+  const ticketTotal = tickets.reduce((s, t) => s + t.totalCents, 0);
+  const chargeTotal = charges.reduce((s, c) => s + c.amountCents, 0);
+  const donationTotal = donations.reduce((s, d) => s + d.amountCents, 0);
+  const number = await ctx.sequence("business", "settlement");
+  const settlement = await tx.settlement.create({
+    data: { accountId: account.id, number, status: "draft", periodStart: start, periodEnd: end, ticketTotalCents: ticketTotal, chargeTotalCents: chargeTotal, donationTotalCents: donationTotal, netCents: ticketTotal - chargeTotal + donationTotal }
+  });
+  for (const t of tickets) if ((await tx.scaleTicket.updateMany({ where: { id: t.id, settlementId: null, status: "completed" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A ticket joined another settlement. Try again.");
+  for (const c of charges) if ((await tx.accountCharge.updateMany({ where: { id: c.id, settlementId: null, status: "open" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A charge joined another settlement. Try again.");
+  for (const d of donations) if ((await tx.donation.updateMany({ where: { id: d.id, settlementId: null, status: "credited" }, data: { settlementId: settlement.id } })).count !== 1) refuse("A donation joined another settlement. Try again.");
+  await ctx.audit({ eventType: "settlement.built", aggregateType: "Settlement", aggregateId: settlement.id, after: { tickets: tickets.length, charges: charges.length, donations: donations.length, netCents: settlement.netCents } });
+  return settlement;
+}
+async function approveSettlementTx(ctx, input) {
+  const { tx, now } = ctx;
+  const s = await lockRow(tx, "Settlement", input.settlementId);
+  if (!s) refuse("Settlement not found.");
+  const account = await tx.account.findUnique({ where: { id: s.account } });
+  const data = { status: "approved", approvedById: ctx.actorId, approvedAt: now };
+  if (s.netCents > 0) {
+    const payout = await tx.payout.create({ data: { settlementId: s.id, accountId: s.account, amountCents: s.netCents, status: "ready", allowedMethods: ["check", "transfer"] } });
+    data.payoutId = payout.id;
+  } else if (s.netCents < 0) {
+    const number = await ctx.sequence("business", "invoice");
+    const invoice = await tx.invoice.create({ data: { number, accountId: s.account, kind: "settlement_balance", status: "open", subtotalCents: -s.netCents, taxCents: 0, totalCents: -s.netCents, settlementId: s.id, dueOn: new Date(now.getTime() + Number(account?.netDays ?? 30) * 864e5), lines: { create: [{ description: `Settlement ${s.number} balance`, amountCents: -s.netCents, kind: "adjustment" }] } } });
+    data.invoiceId = invoice.id;
+  }
+  await compareAndSet(tx, "settlement", s.id, "draft", data, "Only a draft settlement can be approved.");
+  await tx.accountCharge.updateMany({ where: { settlementId: s.id, status: "open" }, data: { status: "settled" } });
+  if (s.netCents === 0) await markSettlementPaid(ctx, s.id);
+  await ctx.audit({ eventType: "settlement.approved", aggregateType: "Settlement", aggregateId: s.id, after: { netCents: s.netCents, payoutId: data.payoutId, invoiceId: data.invoiceId } });
+  return tx.settlement.findUnique({ where: { id: s.id } });
+}
+async function markSettlementPaid(ctx, settlementId) {
+  const won = await ctx.tx.settlement.updateMany({ where: { id: settlementId, status: "approved" }, data: { status: "paid", paidAt: ctx.now } });
+  if (won.count !== 1) return;
+  await ctx.tx.donation.updateMany({ where: { settlementId, status: "credited" }, data: { status: "disbursed" } });
+  const tickets = await ctx.tx.scaleTicket.findMany({ where: { settlementId }, select: { id: true } });
+  for (const t of tickets) await maybeSettleTicket(ctx.tx, t.id, ctx.now);
+  await ctx.audit({ eventType: "settlement.paid", aggregateType: "Settlement", aggregateId: settlementId });
+}
+async function settleIfPaid(ctx, settlementId) {
+  const s = await ctx.tx.settlement.findUnique({ where: { id: settlementId }, include: { payout: true, invoice: true } });
+  if (!s || s.status !== "approved") return;
+  if (s.payout && s.payout.status === "paid" || s.invoice && s.invoice.status === "paid") await markSettlementPaid(ctx, settlementId);
+}
+async function voidSettlementTx(ctx, input) {
+  const reason = String(input.reason || "").trim();
+  if (reason.length < 3) refuse("Give a reason.");
+  const s = await lockRow(ctx.tx, "Settlement", input.settlementId);
+  if (!s) refuse("Settlement not found.");
+  if (s.status === "approved") {
+    const payout = s.payout ? await ctx.tx.payout.findUnique({ where: { id: s.payout } }) : null;
+    const invoice = s.invoice ? await ctx.tx.invoice.findUnique({ where: { id: s.invoice } }) : null;
+    if (payout?.status === "paid" || invoice && invoice.paidCents > 0) refuse("Money moved on this settlement; it cannot be voided.");
+    if (payout) await compareAndSet(ctx.tx, "payout", payout.id, ["ready", "held", "pending"], { status: "cancelled", cancelReason: `Settlement voided: ${reason}` });
+    if (invoice) await compareAndSet(ctx.tx, "invoice", invoice.id, "open", { status: "void", voidReason: `Settlement voided: ${reason}` });
+    await ctx.tx.accountCharge.updateMany({ where: { settlementId: s.id, status: "settled" }, data: { status: "open" } });
+  }
+  await compareAndSet(ctx.tx, "settlement", s.id, ["draft", "approved"], { status: "void", voidReason: reason }, "A paid settlement cannot be voided.");
+  await ctx.tx.scaleTicket.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
+  await ctx.tx.accountCharge.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
+  await ctx.tx.donation.updateMany({ where: { settlementId: s.id }, data: { settlementId: null } });
+  await ctx.audit({ eventType: "settlement.voided", aggregateType: "Settlement", aggregateId: s.id, reason });
+  return ctx.tx.settlement.findUnique({ where: { id: s.id } });
+}
+async function canSeeInvoice(context, invoice) {
+  const session = context.session;
+  if (hasFlag(session, "canManageFinance") || hasFlag(session, "canPaySellers")) return true;
+  if (!session?.itemId) return false;
+  const prisma = context.sudo().prisma;
+  if (invoice.accountId && await prisma.accountContact.findFirst({ where: { accountId: invoice.accountId, userId: session.itemId, status: "active", role: { in: ["owner", "billing", "admin"] } } })) return true;
+  if (invoice.sellerId && await prisma.seller.findFirst({ where: { id: invoice.sellerId, userId: session.itemId } })) return true;
+  return false;
+}
+var import_node_crypto8, hashKey, SESSION_FORWARD, moneyTypeDefs, moneyMutationDefs, moneyQueryDefs, moneyResolvers;
+var init_money = __esm({
+  "features/keystone/commands/money.ts"() {
+    "use strict";
+    import_node_crypto8 = require("node:crypto");
+    init_access();
+    init_command();
+    init_domain();
+    init_sales();
+    init_staff_boards();
+    init_ticketMath();
+    init_payment();
+    init_paymentWebhookSecurity();
+    hashKey = (value) => (0, import_node_crypto8.createHash)("sha256").update(value).digest("hex");
+    SESSION_FORWARD = {
+      pending: ["captured", "failed", "cancelled", "expired"],
+      requires_action: ["captured", "failed", "cancelled", "expired"],
+      authorized: ["captured", "failed", "cancelled"]
+    };
+    moneyTypeDefs = `
+  type CardCheckout { paymentSessionId: ID!, url: String }
+`;
+    moneyMutationDefs = `
+  openDrawerSession(drawerId: ID!, openingFloatCents: Int!, idempotencyKey: String): CashDrawerSession
+  moveDrawerCash(sessionId: ID!, kind: String!, amountCents: Int!, note: String, idempotencyKey: String!): CashDrawerSession
+  countDrawer(sessionId: ID!, countedCents: Int!, idempotencyKey: String): CashDrawerSession
+  recountDrawer(sessionId: ID!): CashDrawerSession
+  approveDrawerClose(sessionId: ID!, note: String!, idempotencyKey: String): CashDrawerSession
+  payPayout(payoutId: ID!, method: String!, drawerSessionId: ID, checkNumber: String, bankAccountLabel: String, transferReference: String, idempotencyKey: String): Payout
+  returnPayout(payoutId: ID!, reason: String!, idempotencyKey: String): Payout
+  cancelPayout(payoutId: ID!, reason: String!, idempotencyKey: String): Payout
+  recordInvoicePayment(invoiceId: ID!, method: String!, amountCents: Int!, reference: String, drawerSessionId: ID, receivedAt: String, idempotencyKey: String!): Payment
+  voidInvoice(invoiceId: ID!, reason: String!, idempotencyKey: String): Invoice
+  invoiceAccountCharges(accountId: ID!, netDays: Int, idempotencyKey: String): Invoice
+  payInvoiceByCard(invoiceId: ID!, returnPath: String, idempotencyKey: String!): CardCheckout
+  reconcilePaymentSession(paymentSessionId: ID!): PaymentSession
+  refundPayment(paymentId: ID!, amountCents: Int!, reason: String!, idempotencyKey: String!): Refund
+  buildSettlement(accountId: ID!, periodStart: String!, periodEnd: String!, idempotencyKey: String): Settlement
+  approveSettlement(settlementId: ID!, idempotencyKey: String): Settlement
+  voidSettlement(settlementId: ID!, reason: String!, idempotencyKey: String): Settlement
+`;
+    moneyQueryDefs = `
+  payoutQueue(yardId: ID, includeReturned: Boolean): [Payout!]
+`;
+    moneyResolvers = {
+      Mutation: {
+        openDrawerSession: (_, a, c) => runCommand(c, { name: "openDrawerSession", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"], aggregateType: "CashDrawerSession" }, (ctx) => openDrawerSessionTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
+        moveDrawerCash: (_, a, c) => runCommand(c, { name: "moveDrawerCash", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => moveDrawerCashTx(ctx, a, String(cleanKey(a.idempotencyKey)))).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
+        countDrawer: (_, a, c) => runCommand(c, { name: "countDrawer", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => countDrawerTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
+        recountDrawer: (_, a, c) => runCommand(c, { name: "recountDrawer", input: a, permission: ["canPaySellers", "canManageCashDrawers"] }, (ctx) => recountDrawerTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
+        approveDrawerClose: (_, a, c) => runCommand(c, { name: "approveDrawerClose", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canApproveVariances"] }, (ctx) => approveDrawerCloseTx(ctx, a)).then((r) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
+        payPayout: (_, a, c) => runCommand(c, { name: "payPayout", input: { ...a, idempotencyKey: void 0 }, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canPaySellers", "canManageFinance"], aggregateType: "Payout" }, (ctx) => payPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
+        returnPayout: (_, a, c) => runCommand(c, { name: "returnPayout", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => returnPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
+        cancelPayout: (_, a, c) => runCommand(c, { name: "cancelPayout", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canApproveVariances" }, (ctx) => cancelPayoutTx(ctx, a)).then((r) => c.db.Payout.findOne({ where: { id: r.id } })),
+        recordInvoicePayment: (_, a, c) => runCommand(c, { name: "recordInvoicePayment", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ["canManageFinance", "canPaySellers"] }, (ctx) => recordInvoicePaymentTx(ctx, a, String(cleanKey(a.idempotencyKey)))).then((r) => c.db.Payment.findOne({ where: { id: r.id } })),
+        voidInvoice: (_, a, c) => runCommand(c, { name: "voidInvoice", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => voidInvoiceTx(ctx, a)).then((r) => c.db.Invoice.findOne({ where: { id: r.id } })),
+        invoiceAccountCharges: (_, a, c) => runCommand(c, { name: "invoiceAccountCharges", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => invoiceAccountChargesTx(ctx, a)).then((r) => c.db.Invoice.findOne({ where: { id: r.id } })),
+        payInvoiceByCard: async (_, a, c) => {
+          const invoice = await c.sudo().prisma.invoice.findUnique({ where: { id: a.invoiceId } });
+          if (!invoice || !await canSeeInvoice(c, invoice)) throw new CommandError("Invoice not found.", "NOT_FOUND");
+          const created = await runCommand(c, { name: "payInvoiceByCard", input: { invoiceId: a.invoiceId }, idempotencyKey: cleanKey(a.idempotencyKey), requireSignIn: true }, (ctx) => createCardSessionTx(ctx, { invoiceId: a.invoiceId }, String(cleanKey(a.idempotencyKey))));
+          const returnPath = typeof a.returnPath === "string" && a.returnPath.startsWith("/") && !a.returnPath.startsWith("//") ? a.returnPath : `/account/invoices/${a.invoiceId}`;
+          const checkout = await startProviderCheckout(c.sudo().prisma, created.session.id, { description: created.description, payerEmail: created.payerEmail, returnPath });
+          return { paymentSessionId: checkout.sessionId, url: checkout.url };
+        },
+        reconcilePaymentSession: async (_, a, c) => {
+          const session = await c.sudo().prisma.paymentSession.findUnique({ where: { id: a.paymentSessionId } });
+          if (!session) throw new CommandError("Payment not found.", "NOT_FOUND");
+          const staff = hasFlag(c.session, "canManageFinance");
+          if (!staff && session.payerId !== c.session?.itemId) throw new CommandError("Payment not found.", "NOT_FOUND");
+          const result = await reconcileCardSession(c, a.paymentSessionId);
+          return staff ? c.db.PaymentSession.findOne({ where: { id: result.id } }) : { id: result.id, status: result.status, amountCents: result.amountCents };
+        },
+        refundPayment: async (_, a, c) => {
+          const r = await runCommand(c, { name: "refundPayment", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => reserveRefundTx(ctx, a, String(cleanKey(a.idempotencyKey))));
+          if (r.status === "pending") await runProviderRefund(c, r.id);
+          return c.db.Refund.findOne({ where: { id: r.id } });
+        },
+        buildSettlement: (_, a, c) => runCommand(c, { name: "buildSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => buildSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } })),
+        approveSettlement: (_, a, c) => runCommand(c, { name: "approveSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => approveSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } })),
+        voidSettlement: (_, a, c) => runCommand(c, { name: "voidSettlement", input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: "canManageFinance" }, (ctx) => voidSettlementTx(ctx, a)).then((r) => c.db.Settlement.findOne({ where: { id: r.id } }))
+      },
+      Query: {
+        payoutQueue: async (_, { yardId, includeReturned }, c) => {
+          if (!hasFlag(c.session, "canPaySellers") && !hasFlag(c.session, "canManageFinance")) throw new CommandError("Staff only.", "FORBIDDEN");
+          await refreshDuePayouts(c.sudo().prisma, /* @__PURE__ */ new Date());
+          return c.db.Payout.findMany({ where: { status: { in: includeReturned ? ["ready", "held", "returned"] : ["ready", "held"] }, ...yardId ? { ticket: { yard: { id: { equals: yardId } } } } : {} }, orderBy: [{ createdAt: "asc" }] });
+        }
+      }
+    };
+  }
+});
+
+// keystone.ts
+var keystone_exports = {};
+__export(keystone_exports, {
+  default: () => keystone_default2
+});
+module.exports = __toCommonJS(keystone_exports);
+
+// features/keystone/index.ts
+var import_auth = require("@keystone-6/auth");
+var import_core15 = require("@keystone-6/core");
+var import_config = require("dotenv/config");
+
+// features/keystone/models/people.ts
+var import_core = require("@keystone-6/core");
+var import_fields2 = require("@keystone-6/core/fields");
+init_access();
+init_trackingFields();
+var canManageStaff = ({ session }) => permissions.canManageStaff({ session }) || permissions.canManagePeople({ session });
+var User = (0, import_core.list)({
+  access: {
+    operation: {
+      query: isSignedIn,
+      create: canManageStaff,
+      update: isSignedIn,
+      delete: canManageStaff
+    },
+    filter: {
+      query: rules.canReadPeople,
+      update: rules.canUpdatePeople
+    }
+  },
+  ui: {
+    hideCreate: (args) => !canManageStaff(args),
+    hideDelete: (args) => !canManageStaff(args),
+    listView: { initialColumns: ["name", "email", "role", "yards"] }
+  },
+  fields: {
+    name: (0, import_fields2.text)({ validation: { isRequired: true } }),
+    email: (0, import_fields2.text)({ isFilterable: false, isOrderable: false, isIndexed: "unique", validation: { isRequired: true } }),
+    password: (0, import_fields2.password)({
+      access: {
+        read: denyAll,
+        update: ({ session, item }) => canManageStaff({ session }) || session?.itemId === item.id
+      },
+      validation: { isRequired: true }
+    }),
+    phone: (0, import_fields2.text)(),
+    role: (0, import_fields2.relationship)({
+      ref: "Role.assignedTo",
+      access: { create: canManageStaff, update: canManageStaff },
+      ui: { itemView: { fieldMode: (args) => canManageStaff(args) ? "edit" : "read" } }
+    }),
+    yards: (0, import_fields2.relationship)({
+      ref: "Yard.staff",
+      many: true,
+      access: { create: canManageStaff, update: canManageStaff },
+      ui: { itemView: { fieldMode: (args) => canManageStaff(args) ? "edit" : "read" } }
+    }),
+    sellerProfile: (0, import_fields2.relationship)({
+      ref: "Seller.user",
+      access: { create: denyAll, update: denyAll },
+      ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "read" } }
+    }),
+    accountContacts: (0, import_fields2.relationship)({
+      ref: "AccountContact.user",
+      many: true,
+      access: { create: denyAll, update: denyAll },
+      ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "read" } }
+    }),
+    ...trackingFields
+  }
+});
+var Role = (0, import_core.list)({
+  access: {
+    operation: {
+      query: isSignedIn,
+      create: permissions.canManageRoles,
+      update: permissions.canManageRoles,
+      delete: permissions.canManageRoles
+    }
+  },
+  ui: {
+    hideCreate: (args) => !permissions.canManageRoles(args),
+    hideDelete: (args) => !permissions.canManageRoles(args),
+    listView: { initialColumns: ["name", "assignedTo"] },
+    itemView: { defaultFieldMode: (args) => permissions.canManageRoles(args) ? "edit" : "read" }
+  },
+  fields: {
+    name: (0, import_fields2.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    ...Object.fromEntries(ROLE_FLAGS.map((flag2) => [flag2, (0, import_fields2.checkbox)({ defaultValue: false })])),
+    assignedTo: (0, import_fields2.relationship)({ ref: "User.role", many: true, ui: { itemView: { fieldMode: "read" } } }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/business.ts
+var import_core2 = require("@keystone-6/core");
+init_access();
+init_trackingFields();
+init_shared();
+var BusinessSettings = (0, import_core2.list)({
+  isSingleton: true,
+  graphql: { plural: "BusinessSettingsItems" },
+  access: {
+    operation: {
+      query: permissions.canAccessDashboard,
+      create: permissions.canManageSettings,
+      update: permissions.canManageSettings,
+      delete: denyAll
+    }
+  },
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true }, defaultValue: "Recycling" }),
+    legalName: (0, import_fields3.text)(),
+    logo: (0, import_fields3.image)({ storage: "my_images" }),
+    weightUnit: choice(["lb", "kg"], "lb"),
+    currencyCode: (0, import_fields3.text)({ defaultValue: "USD", validation: { isRequired: true } }),
+    timezone: (0, import_fields3.text)({ defaultValue: "America/New_York", validation: { isRequired: true } }),
+    isNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
+    ein: (0, import_fields3.text)(),
+    supportEmail: (0, import_fields3.text)(),
+    supportPhone: (0, import_fields3.text)(),
+    about: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    marketVisibility: choice(["buyers_only", "public_without_prices", "public"], "public_without_prices"),
+    storefrontTheme: (0, import_fields3.json)(),
+    onboardingStatus: choice(["not_started", "in_progress", "completed"], "not_started"),
+    ...trackingFields
+  }
+});
+var publicYardFilter = ({ session }) => isStaff(session) ? true : { status: { equals: "active" } };
+var Yard = (0, import_core2.list)({
+  access: {
+    operation: { query: allowAll, create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings },
+    filter: { query: publicYardFilter }
+  },
+  ui: { labelField: "name", listView: { initialColumns: ["name", "slug", "status", "city"] } },
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique", defaultValue: "MAIN", ui: { description: "Short code printed on ticket numbers, for example MAIN." } }),
+    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    status: choice(["active", "closed"], "active"),
+    ...addressFields(),
+    latitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
+    longitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
+    phone: (0, import_fields3.text)(),
+    email: (0, import_fields3.text)(),
+    timezone: (0, import_fields3.text)({ defaultValue: "America/New_York" }),
+    hours: (0, import_fields3.json)({ ui: { description: 'Per weekday open and close, e.g. {"mon":{"open":"07:00","close":"16:30"}}' } }),
+    closures: (0, import_fields3.relationship)({ ref: "YardClosure.yard", many: true }),
+    acceptsPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
+    scaleTypes: (0, import_fields3.json)(),
+    publicNotes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    payoutMethods: (0, import_fields3.json)({ defaultValue: ["cash", "check", "transfer"] }),
+    rulesProfile: (0, import_fields3.relationship)({ ref: "RulesProfile", ...staffRead }),
+    boardPriceList: (0, import_fields3.relationship)({ ref: "PriceList" }),
+    feeTaxRatePercent: (0, import_fields3.decimal)({ precision: 6, scale: 3, defaultValue: "0", validation: { isRequired: true } }),
+    scales: (0, import_fields3.relationship)({ ref: "Scale.yard", many: true, ...staffRead }),
+    drawers: (0, import_fields3.relationship)({ ref: "CashDrawer.yard", many: true, ...staffRead }),
+    staff: (0, import_fields3.relationship)({ ref: "User.yards", many: true, ...staffRead }),
+    ...trackingFields
+  }
+});
+var YardClosure = (0, import_core2.list)({
+  access: {
+    operation: { query: allowAll, create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings }
+  },
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard.closures" }),
+    date: (0, import_fields3.timestamp)({ validation: { isRequired: true } }),
+    reason: (0, import_fields3.text)(),
+    isPartial: (0, import_fields3.checkbox)({ defaultValue: false }),
+    openTime: (0, import_fields3.text)(),
+    closeTime: (0, import_fields3.text)(),
+    ...trackingFields
+  }
+});
+var Scale = (0, import_core2.list)({
+  access: staffList({ create: permissions.canManageSettings, update: permissions.canManageSettings, delete: permissions.canManageSettings, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard.scales" }),
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    kind: choice(["truck", "floor", "bench"], "truck"),
+    apiKeyHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
+    lastReadingWeight: (0, import_fields3.decimal)({ precision: 14, scale: 2, ...commandOnlyFieldText }),
+    lastReadingAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    lastReadingStable: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+var Sequence = (0, import_core2.list)({
+  access: staffList({ read: permissions.canManageSettings, create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    scopeKey: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText, ui: { description: 'Yard id, or "business" for business-wide numbers.' } }),
+    kind: choice(
+      ["inbound_ticket", "outbound_ticket", "invoice", "settlement", "unit_tag", "sales_order", "job", "shipment", "service_request", "receipt", "account"],
+      "inbound_ticket",
+      commandOnlyFieldText
+    ),
+    next: (0, import_fields3.integer)({ defaultValue: 1, validation: { isRequired: true }, ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/index.ts
+init_catalog();
+
+// features/keystone/models/parties.ts
+var import_core4 = require("@keystone-6/core");
+init_access();
+init_trackingFields();
+init_shared();
+var sellerStaff = anyOf("canManageSellers", "canManageTickets");
+var accountStaff = permissions.canManageAccounts;
+var Seller = (0, import_core4.list)({
+  access: staffList({ create: sellerStaff, update: sellerStaff, delete: denyAll }),
+  ui: { labelField: "lastName", listView: { initialColumns: ["firstName", "lastName", "phone", "status", "idVerification"] } },
+  fields: {
+    user: (0, import_fields3.relationship)({ ref: "User.sellerProfile", isFilterable: true }),
+    firstName: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    lastName: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    searchName: (0, import_fields3.text)({ ...commandOnlyFieldText, isIndexed: true, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
+    dateOfBirth: (0, import_fields3.timestamp)(),
+    phone: (0, import_fields3.text)({ isIndexed: true }),
+    email: (0, import_fields3.text)(),
+    ...addressFields(),
+    status: status(["active", "flagged", "do_not_buy"], "active"),
+    statusReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    idVerification: status(["unverified", "verified", "expired"], "unverified"),
+    preferredPayout: choice(["cash", "check", "transfer"], "cash"),
+    priceList: (0, import_fields3.relationship)({ ref: "PriceList" }),
+    defaultNonprofit: (0, import_fields3.relationship)({ ref: "Account" }),
+    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    identityDocuments: (0, import_fields3.relationship)({ ref: "IdentityDocument.seller", many: true }),
+    vehicles: (0, import_fields3.relationship)({ ref: "Vehicle.seller", many: true }),
+    tickets: (0, import_fields3.relationship)({ ref: "ScaleTicket.seller", many: true, ui: { itemView: { fieldMode: "read" } } }),
+    ...trackingFields
+  },
+  hooks: {
+    resolveInput: ({ resolvedData, item }) => {
+      const first = resolvedData.firstName ?? item?.firstName;
+      const last = resolvedData.lastName ?? item?.lastName;
+      if (resolvedData.firstName !== void 0 || resolvedData.lastName !== void 0) {
+        resolvedData.searchName = `${first || ""} ${last || ""}`.trim().toLowerCase();
+      }
+      return resolvedData;
+    }
+  }
+});
+var IdentityDocument = (0, import_core4.list)({
+  access: staffList({ read: sellerStaff, create: sellerStaff, update: sellerStaff, delete: denyAll }),
+  fields: {
+    seller: (0, import_fields3.relationship)({ ref: "Seller.identityDocuments" }),
+    kind: choice(["drivers_license", "state_id", "passport", "military_id", "other"], "drivers_license"),
+    number: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    numberNormalized: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: true }),
+    issuer: (0, import_fields3.text)(),
+    expiresOn: (0, import_fields3.timestamp)(),
+    frontImage: (0, import_fields3.image)({ storage: "private_images" }),
+    backImage: (0, import_fields3.image)({ storage: "private_images" }),
+    thumbprintImage: (0, import_fields3.image)({ storage: "private_images" }),
+    verifiedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    verifiedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    isCurrent: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  },
+  hooks: {
+    resolveInput: ({ resolvedData }) => {
+      if (typeof resolvedData.number === "string") resolvedData.numberNormalized = resolvedData.number.replace(/[^a-z0-9]/gi, "").toUpperCase();
+      return resolvedData;
+    }
+  }
+});
+var Vehicle = (0, import_core4.list)({
+  access: staffList({ create: sellerStaff, update: sellerStaff, delete: sellerStaff }),
+  ui: { labelField: "plate" },
+  fields: {
+    seller: (0, import_fields3.relationship)({ ref: "Seller.vehicles" }),
+    account: (0, import_fields3.relationship)({ ref: "Account.vehicles" }),
+    plate: (0, import_fields3.text)({ isIndexed: true }),
+    plateRegion: (0, import_fields3.text)(),
+    make: (0, import_fields3.text)(),
+    model: (0, import_fields3.text)(),
+    color: (0, import_fields3.text)(),
+    kind: choice(["car", "pickup", "box_truck", "trailer", "roll_off", "semi", "other"], "pickup"),
+    storedTare: weight(),
+    storedTareExpiresOn: (0, import_fields3.timestamp)(),
+    isRemoved: (0, import_fields3.checkbox)({ defaultValue: false }),
+    ...trackingFields
+  },
+  hooks: {
+    resolveInput: ({ resolvedData }) => {
+      if (typeof resolvedData.plate === "string") resolvedData.plate = resolvedData.plate.replace(/\s+/g, "").toUpperCase();
+      return resolvedData;
+    }
+  }
+});
+var Account = (0, import_core4.list)({
+  access: staffList({ create: accountStaff, update: accountStaff, delete: denyAll }),
+  ui: { listView: { initialColumns: ["name", "accountNumber", "status", "isSupplier", "isBuyer", "isNonprofit"] } },
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    legalName: (0, import_fields3.text)(),
+    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    accountNumber: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    status: status(["active", "suspended"], "active"),
+    statusReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    isSupplier: (0, import_fields3.checkbox)({ defaultValue: false }),
+    isBuyer: (0, import_fields3.checkbox)({ defaultValue: false }),
+    isNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
+    taxId: (0, import_fields3.text)(),
+    ein: (0, import_fields3.text)(),
+    billingAddressLine1: (0, import_fields3.text)(),
+    billingAddressLine2: (0, import_fields3.text)(),
+    billingCity: (0, import_fields3.text)(),
+    billingRegion: (0, import_fields3.text)(),
+    billingPostalCode: (0, import_fields3.text)(),
+    billingCountry: (0, import_fields3.text)({ defaultValue: "US" }),
+    billingEmail: (0, import_fields3.text)(),
+    phone: (0, import_fields3.text)(),
+    paymentTerms: choice(["pay_at_scale", "on_account", "prepay", "net"], "pay_at_scale"),
+    netDays: (0, import_fields3.integer)({ defaultValue: 0 }),
+    settlementCycle: choice(["weekly", "semi_monthly", "monthly"], "monthly"),
+    weightBasis: choice(["shipped", "received"], "shipped"),
+    hasCredit: (0, import_fields3.checkbox)({ defaultValue: false }),
+    priceList: (0, import_fields3.relationship)({ ref: "PriceList.accounts" }),
+    nonprofitSummary: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    nonprofitWebsite: (0, import_fields3.text)(),
+    nonprofitLogo: (0, import_fields3.image)({ storage: "my_images" }),
+    isPublicNonprofit: (0, import_fields3.checkbox)({ defaultValue: false }),
+    contacts: (0, import_fields3.relationship)({ ref: "AccountContact.account", many: true }),
+    sites: (0, import_fields3.relationship)({ ref: "ServiceSite.account", many: true }),
+    documents: (0, import_fields3.relationship)({ ref: "AccountDocument.account", many: true }),
+    vehicles: (0, import_fields3.relationship)({ ref: "Vehicle.account", many: true }),
+    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    ...trackingFields
+  }
+});
+var AccountContact = (0, import_core4.list)({
+  access: staffList({ create: accountStaff, update: accountStaff, delete: denyAll }),
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account.contacts" }),
+    user: (0, import_fields3.relationship)({ ref: "User.accountContacts" }),
+    role: choice(["admin", "member", "billing", "driver"], "member"),
+    status: status(["active", "invited", "removed"], "active"),
+    inviteEmail: (0, import_fields3.text)(),
+    inviteTokenHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
+    ...trackingFields
+  }
+});
+var AccountApplication = (0, import_core4.list)({
+  access: staffList({ read: accountStaff, create: denyAll, update: accountStaff, delete: denyAll }),
+  ui: { labelField: "businessName" },
+  fields: {
+    applicant: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    kind: choice(["supplier", "buyer", "nonprofit"], "supplier", commandOnlyFieldText),
+    businessName: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    legalName: (0, import_fields3.text)(),
+    taxId: (0, import_fields3.text)(),
+    ...addressFields(),
+    phone: (0, import_fields3.text)(),
+    email: (0, import_fields3.text)(),
+    materials: (0, import_fields3.json)(),
+    monthlyVolume: (0, import_fields3.text)(),
+    containerNeeds: (0, import_fields3.text)(),
+    message: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    w9: (0, import_fields3.file)({ storage: "private_files" }),
+    status: status(["submitted", "approved", "declined", "withdrawn"], "submitted"),
+    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    decidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var AccountDocument = (0, import_core4.list)({
+  // The portal read `accountDocuments` (C12) uses the plain name; the staff list query is accountDocumentItems.
+  graphql: { plural: "AccountDocumentItems" },
+  access: staffList({ create: anyOf("canManageAccounts", "canManageFinance"), update: anyOf("canManageAccounts", "canManageFinance"), delete: accountStaff }),
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account.documents" }),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket" }),
+    kind: choice(["w9", "licence", "insurance", "contract", "certificate", "other"], "other"),
+    file: (0, import_fields3.file)({ storage: "private_files" }),
+    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    body: (0, import_fields3.text)({ ...commandOnlyFieldText, ui: { ...commandOnlyFieldText.ui, displayMode: "textarea" } }),
+    visibleToAccount: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+var ServiceSite = (0, import_core4.list)({
+  access: staffList({ create: anyOf("canManageAccounts", "canManageDispatch"), update: anyOf("canManageAccounts", "canManageDispatch"), delete: denyAll }),
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account.sites" }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller" }),
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    ...addressFields(),
+    contactName: (0, import_fields3.text)(),
+    contactPhone: (0, import_fields3.text)(),
+    accessNotes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    latitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
+    longitude: (0, import_fields3.decimal)({ precision: 9, scale: 6 }),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/index.ts
+init_tickets();
+
+// features/keystone/models/money.ts
+var import_core6 = require("@keystone-6/core");
+init_access();
+init_trackingFields();
+init_catalog();
+init_shared();
+var cashStaff = anyOf("canPaySellers", "canManageCashDrawers");
+var financeStaff = permissions.canManageFinance;
+var Payout = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canPaySellers", "canManageFinance", "canManageTickets", "canViewReports"), create: denyAll, update: denyAll, delete: denyAll, yard: "ticket.yard" }),
+  fields: {
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.payouts", ...commandOnlyFieldText }),
+    lines: (0, import_fields3.relationship)({ ref: "TicketLine.payout", many: true, ...commandOnlyFieldText }),
+    settlement: (0, import_fields3.relationship)({ ref: "Settlement", ...commandOnlyFieldText }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    status: status(["pending", "held", "ready", "paid", "cancelled", "returned"], "pending"),
+    allowedMethods: commandJson({ defaultValue: ["cash", "check", "transfer"] }),
+    method: choice(["cash", "check", "transfer"], void 0, commandOnlyFieldText),
+    releaseAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    checkNumber: (0, import_fields3.text)({ ...commandOnlyFieldText, db: { isNullable: true } }),
+    bankAccountLabel: (0, import_fields3.text)({ ...commandOnlyFieldText, db: { isNullable: true } }),
+    transferReference: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    mailToAddress: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    paidBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    paidAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    drawerSession: (0, import_fields3.relationship)({ ref: "CashDrawerSession", ...commandOnlyFieldText }),
+    replaces: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
+    returnReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    cancelReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    idempotencyKeyHash: (0, import_fields3.text)({ ...serverOnlyField, isIndexed: "unique", db: { isNullable: true } }),
+    ...trackingFields
+  }
+});
+var CashDrawer = (0, import_core6.list)({
+  access: staffList({ create: permissions.canManageSettings, update: permissions.canManageSettings, delete: denyAll, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard.drawers" }),
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    sessions: (0, import_fields3.relationship)({ ref: "CashDrawerSession.drawer", many: true, ui: { itemView: { fieldMode: "read" } } }),
+    ...trackingFields
+  }
+});
+var CashDrawerSession = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canPaySellers", "canManageCashDrawers", "canApproveVariances", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll, yard: "drawer.yard" }),
+  fields: {
+    drawer: (0, import_fields3.relationship)({ ref: "CashDrawer.sessions", ...commandOnlyFieldText }),
+    cashier: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    status: status(["open", "counting", "closed"], "open"),
+    openingFloatCents: commandCents(),
+    expectedCents: commandCents(),
+    countedCents: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    varianceCents: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    openedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+    closedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    approvedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    approvalNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    events: (0, import_fields3.relationship)({ ref: "CashDrawerEvent.session", many: true, ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var CashDrawerEvent = (0, import_core6.list)({
+  access: appendOnlyList({ read: cashStaff, yard: "session.drawer.yard" }),
+  fields: {
+    session: (0, import_fields3.relationship)({ ref: "CashDrawerSession.events", ...commandOnlyFieldText }),
+    kind: choice(["open", "payout", "collect", "add", "drop"], "add", commandOnlyFieldText),
+    amountCents: commandCents(),
+    payout: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
+    note: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
+    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var AccountCharge = (0, import_core6.list)({
+  // The plain `accountCharges` query is the customer portal's (§8.3 C9); the list keeps its own name.
+  graphql: { plural: "AccountChargeItems" },
+  access: staffList({ read: anyOf("canManageFinance", "canManageAccounts", "canManageDispatch"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    kind: choice(["delivery", "haul", "rental", "dry_run", "processing", "other"], "other", commandOnlyFieldText),
+    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
+    container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
+    serviceDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    settlement: (0, import_fields3.relationship)({ ref: "Settlement.charges", ...commandOnlyFieldText }),
+    invoiceLine: (0, import_fields3.relationship)({ ref: "InvoiceLine", ...commandOnlyFieldText }),
+    status: status(["open", "settled", "invoiced", "waived"], "open"),
+    ...trackingFields
+  }
+});
+var Settlement = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageFinance", "canManageAccounts"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    status: status(["draft", "approved", "paid", "void"], "draft"),
+    periodStart: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    periodEnd: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    tickets: (0, import_fields3.relationship)({ ref: "ScaleTicket.settlement", many: true, ...commandOnlyFieldText }),
+    charges: (0, import_fields3.relationship)({ ref: "AccountCharge.settlement", many: true, ...commandOnlyFieldText }),
+    donations: (0, import_fields3.relationship)({ ref: "Donation.settlement", many: true, ...commandOnlyFieldText }),
+    ticketTotalCents: commandCents(),
+    chargeTotalCents: commandCents(),
+    donationTotalCents: commandCents(),
+    netCents: commandCents(),
+    payout: (0, import_fields3.relationship)({ ref: "Payout", ...commandOnlyFieldText }),
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
+    approvedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    approvedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    paidAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Invoice = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageFinance", "canManageSales", "canManageAccounts", "canManageDispatch"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
+    kind: choice(["sale", "settlement_balance", "service", "fee_ticket"], "sale", commandOnlyFieldText),
+    status: status(["open", "partially_paid", "paid", "void"], "open"),
+    lines: (0, import_fields3.relationship)({ ref: "InvoiceLine.invoice", many: true, ...commandOnlyFieldText }),
+    subtotalCents: commandCents(),
+    taxCents: commandCents(),
+    totalCents: commandCents(),
+    paidCents: commandCents(),
+    refundedCents: commandCents(),
+    dueOn: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
+    settlement: (0, import_fields3.relationship)({ ref: "Settlement", ...commandOnlyFieldText }),
+    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest", ...commandOnlyFieldText }),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
+    payments: (0, import_fields3.relationship)({ ref: "Payment.invoice", many: true, ...commandOnlyFieldText }),
+    voidReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var InvoiceLine = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageFinance", "canManageSales", "canManageAccounts"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice.lines", ...commandOnlyFieldText }),
+    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    weight: weight({ ...commandOnlyFieldText }),
+    unit: choice([...UNITS], void 0, commandOnlyFieldText),
+    unitPrice: unitPrice({ ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    kind: choice(["material", "freight", "fee", "adjustment", "credit"], "material", commandOnlyFieldText),
+    claim: (0, import_fields3.relationship)({ ref: "Claim", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Claim = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    openedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    kind: choice(["short_weight", "contamination", "wrong_grade", "damage", "other"], "other", commandOnlyFieldText),
+    description: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+    claimedCents: commandCents(),
+    status: status(["open", "accepted", "rejected", "withdrawn"], "open"),
+    creditCents: commandCents(),
+    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    decidedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var PaymentProvider = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageSettings", "canManageFinance"), create: permissions.canManageSettings, update: permissions.canManageSettings, delete: denyAll }),
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    code: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    isInstalled: (0, import_fields3.checkbox)({ defaultValue: true }),
+    credentials: (0, import_fields3.json)({ ...serverOnlyField }),
+    metadata: (0, import_fields3.json)(),
+    ...trackingFields
+  }
+});
+var PaymentSession = (0, import_core6.list)({
+  access: staffList({ read: anyOf("canManageFinance", "canPaySellers"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    provider: (0, import_fields3.relationship)({ ref: "PaymentProvider", ...commandOnlyFieldText }),
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
+    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest.paymentSession", ...commandOnlyFieldText }),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
+    payer: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    currencyCode: (0, import_fields3.text)({ defaultValue: "USD", ...commandOnlyFieldText }),
+    status: status(["pending", "requires_action", "authorized", "captured", "failed", "cancelled", "refunded", "partially_refunded"], "pending"),
+    providerPaymentId: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    clientSecret: (0, import_fields3.text)({ ...serverOnlyField }),
+    idempotencyKeyHash: (0, import_fields3.text)({ isIndexed: "unique", ...serverOnlyField, db: { isNullable: true } }),
+    capturedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    capturedCents: commandCents(),
+    refundedCents: commandCents(),
+    expiresAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    metadata: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Payment = (0, import_core6.list)({
+  access: staffList({ read: permissions.canManageFinance, create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice.payments", ...commandOnlyFieldText }),
+    session: (0, import_fields3.relationship)({ ref: "PaymentSession", ...commandOnlyFieldText }),
+    method: choice(["card", "wire", "ach", "check", "cash"], "card", commandOnlyFieldText),
+    amountCents: commandCents(),
+    reference: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    receivedAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+    recordedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    status: status(["succeeded", "reversed"], "succeeded"),
+    refundedCents: commandCents(),
+    ...trackingFields
+  }
+});
+var Refund = (0, import_core6.list)({
+  access: staffList({ read: permissions.canManageFinance, create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    payment: (0, import_fields3.relationship)({ ref: "Payment", ...commandOnlyFieldText }),
+    session: (0, import_fields3.relationship)({ ref: "PaymentSession", ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    status: status(["pending", "succeeded", "failed"], "pending"),
+    providerRefundId: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    failureMessage: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    claim: (0, import_fields3.relationship)({ ref: "Claim", ...commandOnlyFieldText }),
+    serviceRequest: (0, import_fields3.relationship)({ ref: "ServiceRequest", ...commandOnlyFieldText }),
+    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    idempotencyKeyHash: (0, import_fields3.text)({ isIndexed: "unique", ...serverOnlyField, db: { isNullable: true } }),
+    ...trackingFields
+  }
+});
+var PaymentWebhookEvent = (0, import_core6.list)({
+  access: appendOnlyList({ read: permissions.canManageFinance }),
+  fields: {
+    provider: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+    providerEventId: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
+    type: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    payloadHash: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    processedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    result: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/inventory.ts
+var import_core7 = require("@keystone-6/core");
+var import_fields5 = require("@keystone-6/core/fields");
+var import_decimal = require("decimal.js");
+init_access();
+init_trackingFields();
+init_catalog();
+init_shared();
+var invRead = anyOf("canManageInventory", "canGradeTickets", "canManageSales", "canViewReports");
+var costRead = { access: { read: anyOf("canManageInventory", "canManageSales", "canManageFinance", "canViewReports") } };
+var InventoryBalance = (0, import_core7.list)({
+  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    onHandWeight: commandWeight(),
+    reservedWeight: commandWeight(),
+    heldWeight: commandWeight(),
+    totalCostCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
+    availableWeight: (0, import_fields5.virtual)({
+      field: import_core7.graphql.field({
+        type: import_core7.graphql.String,
+        resolve(item) {
+          return new import_decimal.Decimal(String(item.onHandWeight ?? 0)).minus(String(item.reservedWeight ?? 0)).minus(String(item.heldWeight ?? 0)).toFixed(2);
+        }
+      })
+    }),
+    averageCostPerUnit: (0, import_fields5.virtual)({
+      ...costRead,
+      field: import_core7.graphql.field({
+        type: import_core7.graphql.String,
+        resolve(item) {
+          const onHand = new import_decimal.Decimal(String(item.onHandWeight ?? 0));
+          if (onHand.lte(0)) return "0";
+          return new import_decimal.Decimal(item.totalCostCents ?? 0).div(onHand).toFixed(5);
+        }
+      })
+    }),
+    ...trackingFields
+  }
+});
+var InventoryMovement = (0, import_core7.list)({
+  access: appendOnlyList({ read: invRead, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    kind: choice(["receive", "ship", "regrade_out", "regrade_in", "process_in", "process_out", "transfer_out", "transfer_in", "adjust", "reverse", "hold", "release"], "receive", commandOnlyFieldText),
+    weightDelta: commandWeight(),
+    costDeltaCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
+    weightAfter: commandWeight(),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
+    ticketLine: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
+    processingRun: (0, import_fields3.relationship)({ ref: "ProcessingRun", ...commandOnlyFieldText }),
+    transfer: (0, import_fields3.relationship)({ ref: "YardTransfer", ...commandOnlyFieldText }),
+    unit: (0, import_fields3.relationship)({ ref: "InventoryUnit", ...commandOnlyFieldText }),
+    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    needsReview: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+    reviewedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    reviewedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    referenceKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
+    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+    createdBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var InventoryUnit = (0, import_core7.list)({
+  access: staffList({ read: invRead, create: denyAll, update: permissions.canManageInventory, delete: denyAll, yard: "yard" }),
+  ui: { labelField: "tagNumber" },
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    tagNumber: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    form: choice(["bale", "box", "gaylord", "drum", "pallet", "bundle"], "bale", commandOnlyFieldText),
+    weight: commandWeight(),
+    location: (0, import_fields3.text)(),
+    status: status(["available", "held", "allocated", "shipped", "consumed"], "available"),
+    costCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true }, ...commandOnlyFieldText, ...costRead }),
+    shipment: (0, import_fields3.relationship)({ ref: "Shipment.units", ...commandOnlyFieldText }),
+    listing: (0, import_fields3.relationship)({ ref: "Listing.units", ...commandOnlyFieldText }),
+    transfer: (0, import_fields3.relationship)({ ref: "YardTransfer.units", ...commandOnlyFieldText }),
+    photo: (0, import_fields3.image)({ storage: "my_images" }),
+    createdFromRun: (0, import_fields3.relationship)({ ref: "ProcessingRun", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var ProcessingRun = (0, import_core7.list)({
+  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    kind: choice(["bale", "shear", "shred", "strip", "sort", "torch", "other"], "other", commandOnlyFieldText),
+    status: status(["draft", "posted", "void"], "draft"),
+    inputs: commandJson({ defaultValue: [] }),
+    outputs: commandJson({ defaultValue: [] }),
+    lossWeight: commandWeight(),
+    processingCostCents: commandCents(),
+    operator: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    postedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    ...trackingFields
+  }
+});
+var YardTransfer = (0, import_core7.list)({
+  access: staffList({ read: invRead, create: denyAll, update: denyAll, delete: denyAll, yard: ["fromYard", "toYard"] }),
+  fields: {
+    fromYard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    toYard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    status: status(["draft", "in_transit", "received", "cancelled"], "draft"),
+    lines: commandJson({ defaultValue: [] }),
+    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.transfer", many: true, ...commandOnlyFieldText }),
+    sentAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    receivedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    sentBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    receivedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Listing = (0, import_core7.list)({
+  access: staffList({ read: permissions.canAccessDashboard, create: denyAll, update: permissions.canManageSales, delete: denyAll, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    form: choice(["bale", "loose", "box", "gaylord", "drum", "pallet", "bundle"], "loose"),
+    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    photos: (0, import_fields3.json)({ defaultValue: [] }),
+    estimatedWeight: weight(),
+    availableWeight: commandWeight(),
+    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.listing", many: true, ...commandOnlyFieldText }),
+    askUnitPrice: unitPrice(),
+    unit: choice([...UNITS], "lb"),
+    allowOffers: (0, import_fields3.checkbox)({ defaultValue: true }),
+    buyNow: (0, import_fields3.checkbox)({ defaultValue: false }),
+    minimumWeight: weight(),
+    terms: choice(["fob_yard", "delivered"], "fob_yard"),
+    closesAt: (0, import_fields3.timestamp)(),
+    status: status(["draft", "open", "paused", "sold_out", "closed"], "draft"),
+    offers: (0, import_fields3.relationship)({ ref: "Offer.listing", many: true, ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Offer = (0, import_core7.list)({
+  access: staffList({ read: permissions.canManageSales, create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    listing: (0, import_fields3.relationship)({ ref: "Listing.offers", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    contact: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    weight: commandWeight(),
+    unitPrice: unitPrice({ ...commandOnlyFieldText }),
+    unit: choice([...UNITS], "lb", commandOnlyFieldText),
+    pickupFrom: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    pickupTo: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    message: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    status: status(["submitted", "countered", "accepted", "declined", "withdrawn", "expired"], "submitted"),
+    counterUnitPrice: unitPrice({ ...commandOnlyFieldText }),
+    counterWeight: weight({ ...commandOnlyFieldText }),
+    counterMessage: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    expiresAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    decidedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    salesOrder: (0, import_fields3.relationship)({ ref: "SalesOrder.offer", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var SalesOrder = (0, import_core7.list)({
+  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: permissions.canManageSales, delete: denyAll, yard: "yard" }),
+  fields: {
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    status: status(["draft", "confirmed", "in_fulfilment", "fulfilled", "closed", "cancelled"], "draft"),
+    terms: choice(["fob_yard", "delivered"], "fob_yard", commandOnlyFieldText),
+    paymentTerms: choice(["prepay", "net"], "net", commandOnlyFieldText),
+    netDays: (0, import_fields3.integer)({ defaultValue: 30, ...commandOnlyFieldText }),
+    weightBasis: choice(["shipped", "received"], "shipped", commandOnlyFieldText),
+    shipFrom: (0, import_fields3.text)(),
+    shipTo: (0, import_fields3.text)(),
+    shipWindowStart: (0, import_fields3.timestamp)(),
+    shipWindowEnd: (0, import_fields3.timestamp)(),
+    lines: (0, import_fields3.relationship)({ ref: "SalesOrderLine.order", many: true, ...commandOnlyFieldText }),
+    shipments: (0, import_fields3.relationship)({ ref: "Shipment.order", many: true, ...commandOnlyFieldText }),
+    offer: (0, import_fields3.relationship)({ ref: "Offer.salesOrder", ...commandOnlyFieldText }),
+    buyerReference: (0, import_fields3.text)(),
+    cancelReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    ...trackingFields
+  }
+});
+var SalesOrderLine = (0, import_core7.list)({
+  access: staffList({ read: anyOf("canManageSales", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    order: (0, import_fields3.relationship)({ ref: "SalesOrder.lines", ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    materialName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    weight: commandWeight(),
+    tolerancePercent: weight({ defaultValue: "5", ...commandOnlyFieldText }),
+    unit: choice([...UNITS], "lb", commandOnlyFieldText),
+    unitPrice: unitPrice({ ...commandOnlyFieldText }),
+    shippedWeight: commandWeight(),
+    reservedWeight: commandWeight(),
+    listing: (0, import_fields3.relationship)({ ref: "Listing", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Shipment = (0, import_core7.list)({
+  access: staffList({ read: anyOf("canManageSales", "canManageTickets", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    order: (0, import_fields3.relationship)({ ref: "SalesOrder.shipments", ...commandOnlyFieldText }),
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    status: status(["scheduled", "loading", "loaded", "released", "delivered", "reconciled", "cancelled"], "scheduled"),
+    carrier: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    driverName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    truckPlate: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    trailerNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    sealNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    bolNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    scheduledFor: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.shipment", ...commandOnlyFieldText }),
+    units: (0, import_fields3.relationship)({ ref: "InventoryUnit.shipment", many: true, ...commandOnlyFieldText }),
+    lines: commandJson({ defaultValue: [] }),
+    shippedWeight: commandWeight(),
+    receivedWeight: weight({ ...commandOnlyFieldText }),
+    receivedGradeNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    freightCents: commandCents(),
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
+    job: (0, import_fields3.relationship)({ ref: "DispatchJob", ...commandOnlyFieldText }),
+    releasedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    deliveredAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/dispatch.ts
+var import_core8 = require("@keystone-6/core");
+var import_fields6 = require("@keystone-6/core/fields");
+init_access();
+init_trackingFields();
+init_shared();
+var dispatchStaff = permissions.canManageDispatch;
+var ContainerType = (0, import_core8.list)({
+  access: {
+    operation: { query: allowAll, create: dispatchStaff, update: dispatchStaff, delete: denyAll },
+    filter: { query: ({ session }) => isStaff(session) ? true : { isPublic: { equals: true } } }
+  },
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    kind: choice(["roll_off", "lugger", "hopper", "gaylord", "drum", "trailer"], "roll_off"),
+    capacityLabel: (0, import_fields3.text)(),
+    dimensions: (0, import_fields3.text)(),
+    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    image: (0, import_fields3.image)({ storage: "my_images" }),
+    suitableFor: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    deliveryFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    haulFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    rentalFeePerDayCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    freeRentalDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    dryRunFeeCents: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+var Container = (0, import_core8.list)({
+  access: staffList({ create: dispatchStaff, update: dispatchStaff, delete: denyAll, yard: "homeYard" }),
+  ui: { labelField: "number" },
+  fields: {
+    number: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    type: (0, import_fields3.relationship)({ ref: "ContainerType" }),
+    homeYard: (0, import_fields3.relationship)({ ref: "Yard" }),
+    status: status(["in_yard", "assigned", "in_transit", "at_customer", "maintenance", "retired"], "in_yard"),
+    tareWeight: weight(),
+    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    placedOn: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    rentalChargedThrough: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    currentMaterial: (0, import_fields3.relationship)({ ref: "Material" }),
+    notes: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    daysOnSite: (0, import_fields6.virtual)({
+      field: import_core8.graphql.field({
+        type: import_core8.graphql.Int,
+        resolve(item) {
+          if (item.status !== "at_customer" || !item.placedOn) return null;
+          return Math.max(0, Math.floor((Date.now() - new Date(item.placedOn).getTime()) / 864e5));
+        }
+      })
+    }),
+    ...trackingFields
+  }
+});
+var ServiceRequest = (0, import_core8.list)({
+  access: staffList({ read: anyOf("canManageDispatch", "canManageAccounts", "canManageFinance"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
+    requestedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
+    kind: choice(["deliver", "swap", "pickup", "remove", "live_load", "public_pickup"], "deliver", commandOnlyFieldText),
+    containerType: (0, import_fields3.relationship)({ ref: "ContainerType", ...commandOnlyFieldText }),
+    container: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    itemsDescription: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+    preferredDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    preferredWindow: choice(["morning", "afternoon", "any"], "any", commandOnlyFieldText),
+    accessNotes: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    status: status(["requested", "awaiting_payment", "approved", "scheduled", "completed", "declined", "cancelled"], "requested"),
+    feeCents: commandCents(),
+    quoteNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    quoteAcceptedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    chargeToAccount: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+    paymentSession: (0, import_fields3.relationship)({ ref: "PaymentSession.serviceRequest", ...commandOnlyFieldText }),
+    invoice: (0, import_fields3.relationship)({ ref: "Invoice", ...commandOnlyFieldText }),
+    decisionReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    job: (0, import_fields3.relationship)({ ref: "DispatchJob.request", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var Truck = (0, import_core8.list)({
+  access: staffList({ create: dispatchStaff, update: dispatchStaff, delete: denyAll, yard: "yard" }),
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    plate: (0, import_fields3.text)(),
+    kind: choice(["roll_off", "lugger", "flatbed", "box", "tractor"], "roll_off"),
+    yard: (0, import_fields3.relationship)({ ref: "Yard" }),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+var DispatchJob = (0, import_core8.list)({
+  access: {
+    operation: { query: anyOf("canManageDispatch", "canDriveJobs", "canManageTickets"), create: denyAll, update: denyAll, delete: denyAll },
+    filter: {
+      query: ({ session }) => {
+        if (!isStaff(session)) return false;
+        const role = session.data.role || {};
+        if (role.canManageDispatch || role.canManageTickets || role.canManageSettings) return true;
+        return { driver: { id: { equals: session.itemId } } };
+      }
+    }
+  },
+  fields: {
+    number: (0, import_fields3.integer)({ ...commandOnlyFieldText }),
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    request: (0, import_fields3.relationship)({ ref: "ServiceRequest.job", ...commandOnlyFieldText }),
+    shipment: (0, import_fields3.relationship)({ ref: "Shipment", ...commandOnlyFieldText }),
+    kind: choice(["deliver", "swap", "pickup", "remove", "live_load", "public_pickup", "deliver_to_buyer"], "deliver", commandOnlyFieldText),
+    status: status(["planned", "assigned", "en_route", "on_site", "completed", "failed", "cancelled"], "planned"),
+    scheduledDate: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    sequence: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
+    driver: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    truck: (0, import_fields3.relationship)({ ref: "Truck", ...commandOnlyFieldText }),
+    dropContainer: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
+    pickContainer: (0, import_fields3.relationship)({ ref: "Container", ...commandOnlyFieldText }),
+    site: (0, import_fields3.relationship)({ ref: "ServiceSite", ...commandOnlyFieldText }),
+    startedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    arrivedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    completedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    photos: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+    signedName: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    failureReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    driverNotes: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var DonationCampaign = (0, import_core8.list)({
+  access: {
+    operation: { query: allowAll, create: anyOf("canManageAccounts", "canManageFinance"), update: anyOf("canManageAccounts", "canManageFinance"), delete: denyAll },
+    filter: { query: ({ session }) => isStaff(session) ? true : { isPublic: { equals: true }, status: { equals: "active" } } }
+  },
+  fields: {
+    account: (0, import_fields3.relationship)({ ref: "Account" }),
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    slug: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: "unique" }),
+    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    image: (0, import_fields3.image)({ storage: "my_images" }),
+    goalWeight: weight(),
+    goalCents: (0, import_fields3.integer)(),
+    startsOn: (0, import_fields3.timestamp)(),
+    endsOn: (0, import_fields3.timestamp)(),
+    isPublic: (0, import_fields3.checkbox)({ defaultValue: true }),
+    status: choice(["draft", "active", "ended"], "draft"),
+    raisedCents: (0, import_fields6.virtual)({
+      field: import_core8.graphql.field({
+        type: import_core8.graphql.Int,
+        async resolve(item, _a, context) {
+          const rows = await context.sudo().prisma.donation.aggregate({ where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } }, _sum: { amountCents: true } });
+          return rows._sum.amountCents || 0;
+        }
+      })
+    }),
+    raisedWeight: (0, import_fields6.virtual)({
+      field: import_core8.graphql.field({
+        type: import_core8.graphql.String,
+        async resolve(item, _a, context) {
+          const rows = await context.sudo().prisma.donation.aggregate({ where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } }, _sum: { weight: true } });
+          return String(rows._sum.weight || "0");
+        }
+      })
+    }),
+    donorCount: (0, import_fields6.virtual)({
+      field: import_core8.graphql.field({
+        type: import_core8.graphql.Int,
+        async resolve(item, _a, context) {
+          const rows = await context.sudo().prisma.donation.groupBy({ by: ["sellerId"], where: { campaignId: item.id, status: { in: ["credited", "disbursed"] } } });
+          return rows.length;
+        }
+      })
+    }),
+    ...trackingFields
+  }
+});
+var Donation = (0, import_core8.list)({
+  access: staffList({ read: anyOf("canManageAccounts", "canManageFinance", "canManageTickets", "canViewReports"), create: denyAll, update: denyAll, delete: denyAll }),
+  fields: {
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket", ...commandOnlyFieldText }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller", ...commandOnlyFieldText }),
+    account: (0, import_fields3.relationship)({ ref: "Account", ...commandOnlyFieldText }),
+    campaign: (0, import_fields3.relationship)({ ref: "DonationCampaign", ...commandOnlyFieldText }),
+    amountCents: commandCents(),
+    weight: weight({ ...commandOnlyFieldText }),
+    itemsSummary: (0, import_fields3.json)({ defaultValue: [], ...commandOnlyFieldText }),
+    kind: choice(["payout_donation", "goods_donation"], "payout_donation", commandOnlyFieldText),
+    status: status(["pledged", "credited", "disbursed", "cancelled"], "pledged"),
+    receiptNumber: (0, import_fields3.text)({ isIndexed: "unique", ...commandOnlyFieldText, db: { isNullable: true } }),
+    receiptIssuedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    goodsOrServicesProvided: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+    showDonorName: (0, import_fields3.checkbox)({ defaultValue: false, ...commandOnlyFieldText }),
+    settlement: (0, import_fields3.relationship)({ ref: "Settlement.donations", ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/compliance.ts
+var import_core9 = require("@keystone-6/core");
+init_access();
+init_trackingFields();
+init_shared();
+var complianceStaff = permissions.canManageCompliance;
+var rulesEditors = anyOf("canManageCompliance", "canManageSettings");
+var RulesProfile = (0, import_core9.list)({
+  access: staffList({ create: rulesEditors, update: rulesEditors, delete: denyAll }),
+  fields: {
+    name: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    region: (0, import_fields3.text)(),
+    template: choice(["general", "ohio", "florida", "custom"], "general"),
+    requireGovernmentId: (0, import_fields3.checkbox)({ defaultValue: true }),
+    requireIdPhoto: (0, import_fields3.checkbox)({ defaultValue: true }),
+    requireSellerPhoto: (0, import_fields3.checkbox)({ defaultValue: false }),
+    requireMaterialPhoto: (0, import_fields3.checkbox)({ defaultValue: true }),
+    requireVehiclePlate: (0, import_fields3.checkbox)({ defaultValue: true }),
+    requireSignature: (0, import_fields3.checkbox)({ defaultValue: true }),
+    requireThumbprint: (0, import_fields3.checkbox)({ defaultValue: false }),
+    minimumSellerAge: (0, import_fields3.integer)({ defaultValue: 18, validation: { isRequired: true } }),
+    cashLimitPerTicketCents: (0, import_fields3.integer)(),
+    cashLimitPerDayCents: (0, import_fields3.integer)(),
+    cashRounding: choice(["none", "nickel_up"], "none"),
+    defaultPaymentHoldDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    defaultMaterialHoldDays: (0, import_fields3.integer)({ defaultValue: 0, validation: { isRequired: true } }),
+    allowEarlyRelease: (0, import_fields3.checkbox)({ defaultValue: false }),
+    retentionDays: (0, import_fields3.integer)({ defaultValue: 730, validation: { isRequired: true } }),
+    dailyReport: (0, import_fields3.checkbox)({ defaultValue: false }),
+    reportDueTime: (0, import_fields3.text)(),
+    reportOmitsPrice: (0, import_fields3.checkbox)({ defaultValue: false }),
+    ownershipStatement: (0, import_fields3.text)({
+      ui: { displayMode: "textarea" },
+      defaultValue: "I am the lawful owner of the material sold on this ticket, or I am authorised by the owner to sell it."
+    }),
+    restrictions: (0, import_fields3.relationship)({ ref: "MaterialRestriction.profile", many: true }),
+    ...trackingFields
+  }
+});
+var MaterialRestriction = (0, import_core9.list)({
+  access: staffList({ create: rulesEditors, update: rulesEditors, delete: rulesEditors }),
+  fields: {
+    profile: (0, import_fields3.relationship)({ ref: "RulesProfile.restrictions" }),
+    material: (0, import_fields3.relationship)({ ref: "Material" }),
+    category: (0, import_fields3.relationship)({ ref: "MaterialCategory" }),
+    label: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    kind: choice(["prohibited", "proof_of_ownership", "commercial_only", "payment_rule"], "payment_rule"),
+    requiredDocuments: (0, import_fields3.json)({ defaultValue: [] }),
+    forbidCash: (0, import_fields3.checkbox)({ defaultValue: false }),
+    allowedMethods: (0, import_fields3.json)(),
+    paymentHoldDays: (0, import_fields3.integer)({ defaultValue: 0 }),
+    materialHoldDays: (0, import_fields3.integer)({ defaultValue: 0 }),
+    mailCheckOnly: (0, import_fields3.checkbox)({ defaultValue: false }),
+    publicNote: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    ...trackingFields
+  }
+});
+var HoldTag = (0, import_core9.list)({
+  access: staffList({ read: anyOf("canManageCompliance", "canManageInventory", "canManageTickets", "canPaySellers"), create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
+  fields: {
+    ticket: (0, import_fields3.relationship)({ ref: "ScaleTicket.holdTags", ...commandOnlyFieldText }),
+    line: (0, import_fields3.relationship)({ ref: "TicketLine", ...commandOnlyFieldText }),
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    material: (0, import_fields3.relationship)({ ref: "Material", ...commandOnlyFieldText }),
+    weight: commandWeight(),
+    kind: choice(["material", "police"], "material", commandOnlyFieldText),
+    status: status(["held", "released", "police_hold", "seized", "cancelled"], "held"),
+    releaseAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    releasedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    releasedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    releaseReason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    caseNumber: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    agency: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var DoNotBuyEntry = (0, import_core9.list)({
+  access: staffList({ read: anyOf("canManageCompliance", "canManageTickets", "canManageSellers"), create: complianceStaff, update: complianceStaff, delete: denyAll }),
+  ui: { labelField: "lastName" },
+  fields: {
+    firstName: (0, import_fields3.text)(),
+    lastName: (0, import_fields3.text)(),
+    nameNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
+    dateOfBirth: (0, import_fields3.timestamp)(),
+    idNumber: (0, import_fields3.text)(),
+    idNumberNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
+    plate: (0, import_fields3.text)(),
+    plateNormalized: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
+    source: choice(["yard", "court", "state_list", "law_enforcement"], "yard"),
+    reason: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    expiresOn: (0, import_fields3.timestamp)(),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    seller: (0, import_fields3.relationship)({ ref: "Seller" }),
+    addedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    ...trackingFields
+  },
+  hooks: {
+    resolveInput: ({ resolvedData, item, context, operation }) => {
+      const first = resolvedData.firstName ?? item?.firstName ?? "";
+      const last = resolvedData.lastName ?? item?.lastName ?? "";
+      resolvedData.nameNormalized = `${first} ${last}`.trim().toLowerCase().replace(/\s+/g, " ");
+      const id = resolvedData.idNumber ?? item?.idNumber;
+      resolvedData.idNumberNormalized = id ? String(id).replace(/[^a-z0-9]/gi, "").toUpperCase() : "";
+      const plate = resolvedData.plate ?? item?.plate;
+      resolvedData.plateNormalized = plate ? String(plate).replace(/[^a-z0-9]/gi, "").toUpperCase() : "";
+      if (operation === "create" && context.session?.itemId) resolvedData.addedBy = { connect: { id: context.session.itemId } };
+      return resolvedData;
+    }
+  }
+});
+var TheftAlert = (0, import_core9.list)({
+  access: staffList({ create: complianceStaff, update: complianceStaff, delete: denyAll }),
+  fields: {
+    title: (0, import_fields3.text)({ validation: { isRequired: true } }),
+    description: (0, import_fields3.text)({ ui: { displayMode: "textarea" } }),
+    materials: (0, import_fields3.relationship)({ ref: "Material", many: true }),
+    keywords: (0, import_fields3.text)(),
+    reportedOn: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" } }),
+    agency: (0, import_fields3.text)(),
+    contact: (0, import_fields3.text)(),
+    sourceUrl: (0, import_fields3.text)(),
+    expiresOn: (0, import_fields3.timestamp)(),
+    isActive: (0, import_fields3.checkbox)({ defaultValue: true }),
+    ...trackingFields
+  }
+});
+var ComplianceReport = (0, import_core9.list)({
+  access: staffList({ read: complianceStaff, create: denyAll, update: denyAll, delete: denyAll, yard: "yard" }),
+  fields: {
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    reportDate: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText, ui: { description: "YYYY-MM-DD in the yard time zone" } }),
+    status: status(["generated", "submitted"], "generated"),
+    ticketCount: (0, import_fields3.integer)({ defaultValue: 0, ...commandOnlyFieldText }),
+    file: (0, import_fields3.file)({ storage: "private_files", ...commandOnlyFieldText }),
+    csv: (0, import_fields3.text)({ ...commandOnlyFieldText, ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } } }),
+    fileHash: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    generatedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    submittedBy: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    submittedAt: (0, import_fields3.timestamp)({ ...commandOnlyFieldText }),
+    submissionNote: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var AuditEvent = (0, import_core9.list)({
+  access: appendOnlyList({ read: anyOf("canManageCompliance", "canManageFinance", "canManageSettings"), yard: void 0 }),
+  fields: {
+    eventKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
+    eventType: (0, import_fields3.text)({ validation: { isRequired: true }, isIndexed: true, ...commandOnlyFieldText }),
+    aggregateType: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    aggregateId: (0, import_fields3.text)({ isIndexed: true, ...commandOnlyFieldText }),
+    yard: (0, import_fields3.relationship)({ ref: "Yard", ...commandOnlyFieldText }),
+    actor: (0, import_fields3.relationship)({ ref: "User", ...commandOnlyFieldText }),
+    before: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+    after: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+    reason: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+var CommandReceipt = (0, import_core9.list)({
+  access: appendOnlyList({ read: permissions.canManageSettings }),
+  fields: {
+    eventKey: (0, import_fields3.text)({ isIndexed: "unique", validation: { isRequired: true }, ...commandOnlyFieldText }),
+    eventType: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+    aggregateType: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    aggregateId: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    payloadHash: (0, import_fields3.text)({ validation: { isRequired: true }, ...commandOnlyFieldText }),
+    result: (0, import_fields3.json)({ ...commandOnlyFieldText }),
+    actorId: (0, import_fields3.text)({ ...commandOnlyFieldText }),
+    occurredAt: (0, import_fields3.timestamp)({ defaultValue: { kind: "now" }, ...commandOnlyFieldText }),
+    ...trackingFields
+  }
+});
+
+// features/keystone/models/OAuthApp.ts
+var import_core10 = require("@keystone-6/core");
+var import_fields7 = require("@keystone-6/core/fields");
+init_access();
+init_trackingFields();
+
+// features/keystone/mcp-oauth/core.ts
+var import_node_crypto = __toESM(require("node:crypto"));
+var MCP_SCOPES = ["mcp:read", "mcp:write"];
+var MCP_ACCESS_PREFIX = "mcp_at_";
+var ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+var REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+var AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1e3;
+var CONSENT_TICKET_TTL_MS = 10 * 60 * 1e3;
+var DEVELOPMENT_SECRET = "this secret should only be used in testing";
+function secret() {
+  return process.env.SESSION_SECRET || DEVELOPMENT_SECRET;
+}
+function randomToken(prefix, bytes = 32) {
+  return `${prefix}${import_node_crypto.default.randomBytes(bytes).toString("base64url")}`;
+}
+function digestToken(token, purpose = "mcp-oauth-token") {
+  return import_node_crypto.default.createHmac("sha256", secret()).update(`${purpose}\0${token}`, "utf8").digest("hex");
+}
+function bearerToken(header) {
+  const value = Array.isArray(header) ? header[0] : header;
+  if (typeof value !== "string") return null;
+  const match = /^Bearer\s+(\S+)\s*$/i.exec(value);
+  return match ? match[1] : null;
+}
+function isMcpAccessToken(token) {
+  return typeof token === "string" && token.startsWith(MCP_ACCESS_PREFIX) && token.length > MCP_ACCESS_PREFIX.length;
+}
+function storedScopes(value) {
+  return Array.isArray(value) ? MCP_SCOPES.filter((scope) => value.includes(scope)) : [];
+}
+
+// features/keystone/models/OAuthApp.ts
+var OAuthApp = (0, import_core10.list)({
+  access: {
+    operation: {
+      query: permissions.canManagePeople,
+      create: permissions.canManagePeople,
+      update: permissions.canManagePeople,
+      delete: permissions.canManagePeople
+    }
+  },
+  fields: {
+    name: (0, import_fields7.text)({
+      validation: {
+        isRequired: true
+      }
+    }),
+    clientId: (0, import_fields7.text)({
+      isIndexed: "unique",
+      hooks: {
+        resolveInput: ({ operation, resolvedData }) => {
+          if (operation === "create" && !resolvedData.clientId) {
+            return randomToken("mcp_cl_", 18);
+          }
+          return resolvedData.clientId;
+        }
+      },
+      ui: {
+        createView: { fieldMode: "hidden" },
+        itemView: { fieldMode: "read" },
+        description: "Auto-generated unique identifier for your application."
+      }
+    }),
+    clientSecret: (0, import_fields7.text)({
+      access: {
+        read: () => false
+      },
+      hooks: {
+        resolveInput: ({ resolvedData }) => {
+          if (resolvedData.clientSecret) {
+            return digestToken(resolvedData.clientSecret, "oauth-client-secret");
+          }
+          return void 0;
+        }
+      },
+      ui: {
+        createView: { fieldMode: "hidden" },
+        itemView: { fieldMode: "hidden" },
+        description: "Stored only as a digest. Public MCP clients have no secret."
+      }
+    }),
+    tokenEndpointAuthMethod: (0, import_fields7.select)({
+      options: [
+        { label: "Client secret (POST)", value: "client_secret_post" },
+        { label: "Client secret (Basic)", value: "client_secret_basic" },
+        { label: "None (public PKCE client)", value: "none" }
+      ],
+      defaultValue: "client_secret_post",
+      ui: {
+        description: "How the app authenticates at the token endpoint. MCP clients are public (none)."
+      }
+    }),
+    redirectUris: (0, import_fields7.json)({
+      defaultValue: [],
+      ui: {
+        description: "Array of allowed redirect URIs for OAuth callbacks"
+      }
+    }),
+    scopes: (0, import_fields7.json)({
+      defaultValue: [...MCP_SCOPES],
+      ui: {
+        description: "Array of allowed OAuth scopes. MCP scopes only narrow the signed-in user's own access."
+      }
+    }),
+    webhookUrl: (0, import_fields7.text)({
+      ui: {
+        description: "URL to receive webhook notifications"
+      }
+    }),
+    status: (0, import_fields7.select)({
+      options: [
+        { label: "Active", value: "active" },
+        { label: "Suspended", value: "suspended" },
+        { label: "Pending", value: "pending" }
+      ],
+      defaultValue: "active"
+    }),
+    installUrl: (0, import_fields7.text)({
+      ui: {
+        description: "URL where users can install this app"
+      }
+    }),
+    uninstallUrl: (0, import_fields7.text)({
+      ui: {
+        description: "URL to handle app uninstallation"
+      }
+    }),
+    description: (0, import_fields7.text)({
+      ui: {
+        displayMode: "textarea"
+      }
+    }),
+    metadata: (0, import_fields7.json)({
+      defaultValue: {},
+      ui: {
+        description: "Additional app-specific configuration and settings"
+      }
+    }),
+    developerEmail: (0, import_fields7.text)(),
+    privacyPolicyUrl: (0, import_fields7.text)(),
+    termsOfServiceUrl: (0, import_fields7.text)(),
+    supportUrl: (0, import_fields7.text)(),
+    ...trackingFields
+  },
+  ui: {
+    labelField: "name",
+    listView: {
+      initialColumns: ["name", "clientId", "status", "createdAt"]
+    }
+  }
+});
+
+// features/keystone/models/OAuthToken.ts
+var import_core12 = require("@keystone-6/core");
+var import_fields8 = require("@keystone-6/core/fields");
+init_access();
+init_trackingFields();
+var digestTokenInput = {
+  resolveInput: ({ resolvedData, fieldKey }) => resolvedData[fieldKey] ? digestToken(resolvedData[fieldKey]) : resolvedData[fieldKey]
 };
+var OAuthToken = (0, import_core12.list)({
+  access: {
+    operation: {
+      query: permissions.canManagePeople,
+      create: permissions.canManagePeople,
+      update: permissions.canManagePeople,
+      delete: permissions.canManagePeople
+    }
+  },
+  fields: {
+    tokenType: (0, import_fields8.select)({
+      options: [
+        { label: "Authorization Code", value: "authorization_code" },
+        { label: "Access Token", value: "access_token" },
+        { label: "Refresh Token", value: "refresh_token" }
+      ],
+      validation: {
+        isRequired: true
+      }
+    }),
+    token: (0, import_fields8.text)({
+      access: { read: () => false },
+      validation: {
+        isRequired: true
+      },
+      isIndexed: "unique",
+      hooks: digestTokenInput
+    }),
+    clientId: (0, import_fields8.text)({
+      validation: {
+        isRequired: true
+      },
+      isIndexed: true
+    }),
+    user: (0, import_fields8.relationship)({
+      ref: "User",
+      ui: {
+        description: "The user who authorized this token"
+      }
+    }),
+    scopes: (0, import_fields8.json)({
+      defaultValue: [],
+      ui: {
+        description: "Array of granted scopes"
+      }
+    }),
+    redirectUri: (0, import_fields8.text)({
+      ui: {
+        description: "The redirect URI used during authorization"
+      }
+    }),
+    resource: (0, import_fields8.text)({
+      ui: {
+        description: "The MCP endpoint (RFC 8707 resource) this grant is for"
+      }
+    }),
+    expiresAt: (0, import_fields8.timestamp)({
+      ui: {
+        description: "When this token expires"
+      }
+    }),
+    isRevoked: (0, import_fields8.select)({
+      options: [
+        { label: "Active", value: "false" },
+        { label: "Revoked", value: "true" }
+      ],
+      defaultValue: "false"
+    }),
+    authorizationCode: (0, import_fields8.text)({
+      access: { read: () => false },
+      hooks: digestTokenInput,
+      ui: {
+        description: "The authorization code that was exchanged for this token (for access tokens)"
+      }
+    }),
+    refreshToken: (0, import_fields8.text)({
+      access: { read: () => false },
+      hooks: digestTokenInput,
+      ui: {
+        description: "Associated refresh token (for access tokens)"
+      }
+    }),
+    accessToken: (0, import_fields8.text)({
+      access: { read: () => false },
+      hooks: digestTokenInput,
+      ui: {
+        description: "Associated access token (for refresh tokens)"
+      }
+    }),
+    state: (0, import_fields8.text)({
+      ui: {
+        description: "OAuth state parameter for CSRF protection"
+      }
+    }),
+    codeChallenge: (0, import_fields8.text)({
+      ui: {
+        description: "PKCE code challenge"
+      }
+    }),
+    codeChallengeMethod: (0, import_fields8.select)({
+      options: [
+        { label: "Plain", value: "plain" },
+        { label: "SHA256", value: "S256" }
+      ],
+      ui: {
+        description: "PKCE code challenge method"
+      }
+    }),
+    ...trackingFields
+  },
+  ui: {
+    labelField: "clientId",
+    listView: {
+      initialColumns: ["tokenType", "clientId", "user", "scopes", "expiresAt", "isRevoked"]
+    }
+  }
+});
+
+// features/keystone/models/index.ts
+var models = {
+  // §6.1
+  User,
+  Role,
+  // §6.2
+  BusinessSettings,
+  Yard,
+  YardClosure,
+  Scale,
+  Sequence,
+  // §6.3
+  MaterialCategory,
+  Material,
+  PriceList,
+  PriceEntry,
+  // §6.4
+  Seller,
+  IdentityDocument,
+  Vehicle,
+  Account,
+  AccountContact,
+  AccountApplication,
+  AccountDocument,
+  ServiceSite,
+  // §6.5
+  Visit,
+  ScaleTicket,
+  TicketLine,
+  WeighEvent,
+  TicketAttachment,
+  // §6.6
+  Payout,
+  CashDrawer,
+  CashDrawerSession,
+  CashDrawerEvent,
+  AccountCharge,
+  Settlement,
+  // §6.7
+  InventoryBalance,
+  InventoryMovement,
+  InventoryUnit,
+  ProcessingRun,
+  YardTransfer,
+  // §6.8
+  Listing,
+  Offer,
+  SalesOrder,
+  SalesOrderLine,
+  Shipment,
+  Invoice,
+  InvoiceLine,
+  Claim,
+  // §6.9
+  PaymentProvider,
+  PaymentSession,
+  Payment,
+  Refund,
+  PaymentWebhookEvent,
+  // §6.10
+  ContainerType,
+  Container,
+  ServiceRequest,
+  Truck,
+  DispatchJob,
+  // §6.11
+  DonationCampaign,
+  Donation,
+  // §6.12
+  RulesProfile,
+  MaterialRestriction,
+  HoldTag,
+  DoNotBuyEntry,
+  TheftAlert,
+  ComplianceReport,
+  AuditEvent,
+  CommandReceipt,
+  // MCP OAuth (starter)
+  OAuthApp,
+  OAuthToken
+};
+var DOMAIN_LIST_COUNT = Object.keys(models).length - 2;
+
+// features/keystone/index.ts
+var import_session = require("@keystone-6/core/session");
+
+// features/keystone/mutations/index.ts
+var import_schema = require("@graphql-tools/schema");
+var import_utils = require("@graphql-tools/utils");
+
+// features/keystone/mutations/redirectToInit.ts
+async function redirectToInit(root, args, context) {
+  const userCount = await context.sudo().query.User.count({});
+  if (userCount === 0) {
+    return true;
+  }
+  return false;
+}
+var redirectToInit_default = redirectToInit;
 
 // features/keystone/commands/index.ts
+init_tickets2();
 init_money();
 
 // features/keystone/commands/inventory.ts
-var import_decimal7 = require("decimal.js");
+var import_decimal8 = require("decimal.js");
 init_access();
 init_command();
 init_inventory();
@@ -4487,8 +4859,8 @@ async function balanceRow(tx, yardId, materialId) {
   return tx.inventoryBalance.findFirst({ where: { yardId, materialId } });
 }
 function available(b) {
-  if (!b) return new import_decimal7.Decimal(0);
-  return new import_decimal7.Decimal(String(b.onHandWeight)).minus(String(b.heldWeight)).minus(String(b.reservedWeight));
+  if (!b) return new import_decimal8.Decimal(0);
+  return new import_decimal8.Decimal(String(b.onHandWeight)).minus(String(b.heldWeight)).minus(String(b.reservedWeight));
 }
 function positive(value, label) {
   const d = dec(value);
@@ -4532,7 +4904,7 @@ async function createUnitTx(ctx, input) {
   const untagged = available(balance).minus(String(tagged._sum.weight ?? 0));
   if (weight2.gt(untagged)) refuse(`Only ${untagged.toFixed(2)} of this material is untagged at the yard.`);
   const tagNumber = input.tagNumber?.trim() || `T${String(await ctx.sequence(`yard:${input.yardId}`, "unit_tag", input.yardId)).padStart(6, "0")}`;
-  const cost = balance ? averageCostCents(new import_decimal7.Decimal(String(balance.onHandWeight)), balance.totalCostCents, weight2) : 0;
+  const cost = balance ? averageCostCents(new import_decimal8.Decimal(String(balance.onHandWeight)), balance.totalCostCents, weight2) : 0;
   const unit = await ctx.tx.inventoryUnit.create({ data: { yardId: input.yardId, materialId: input.materialId, tagNumber, form: input.form || "bale", weight: weight2.toFixed(2), location: input.location || "", status: "available", costCents: cost } });
   await ctx.audit({ eventType: "unit.created", aggregateType: "InventoryUnit", aggregateId: unit.id, yardId: input.yardId, after: { tagNumber, weight: weight2.toFixed(2) } });
   return unit;
@@ -4541,8 +4913,8 @@ async function postProcessingRunTx(ctx, input) {
   const { tx } = ctx;
   requireYard(ctx.session, input.yardId);
   if (!input.inputs?.length || !input.outputs?.length) refuse("A processing run needs inputs and outputs.");
-  const inTotal = input.inputs.reduce((s, l) => s.plus(positive(l.weight, "Each input weight")), new import_decimal7.Decimal(0));
-  const outTotal = input.outputs.reduce((s, l) => s.plus(positive(l.weight, "Each output weight")), new import_decimal7.Decimal(0));
+  const inTotal = input.inputs.reduce((s, l) => s.plus(positive(l.weight, "Each input weight")), new import_decimal8.Decimal(0));
+  const outTotal = input.outputs.reduce((s, l) => s.plus(positive(l.weight, "Each output weight")), new import_decimal8.Decimal(0));
   if (outTotal.gt(inTotal)) refuse("Outputs cannot weigh more than inputs.");
   const extraCost = Math.max(0, Math.trunc(Number(input.processingCostCents || 0)));
   const run = await tx.processingRun.create({ data: { yardId: input.yardId, kind: input.kind || "other", status: "posted", inputs: input.inputs, outputs: input.outputs, lossWeight: inTotal.minus(outTotal).toFixed(2), processingCostCents: extraCost, operatorId: ctx.actorId, postedAt: ctx.now, notes: input.notes || "" } });
@@ -4557,7 +4929,7 @@ async function postProcessingRunTx(ctx, input) {
   }
   let spent = 0;
   for (const [i, line] of input.outputs.entries()) {
-    const share = i === input.outputs.length - 1 ? pool - spent : new import_decimal7.Decimal(pool).times(dec(line.weight)).div(outTotal).toDecimalPlaces(0, import_decimal7.Decimal.ROUND_HALF_UP).toNumber();
+    const share = i === input.outputs.length - 1 ? pool - spent : new import_decimal8.Decimal(pool).times(dec(line.weight)).div(outTotal).toDecimalPlaces(0, import_decimal8.Decimal.ROUND_HALF_UP).toNumber();
     spent += share;
     await postMovement(tx, { yardId: input.yardId, materialId: line.materialId, kind: "process_out", weightDelta: dec(line.weight), costDeltaCents: share, processingRunId: run.id, referenceKey: `run:${run.id}:out:${i}`, actorId: ctx.actorId });
     if (line.makeUnit) {
@@ -4576,12 +4948,12 @@ async function sendTransferTx(ctx, input) {
   const transfer = await tx.yardTransfer.create({ data: { fromYardId: input.fromYardId, toYardId: input.toYardId, status: "in_transit", lines: [], sentAt: ctx.now, sentById: ctx.actorId } });
   const lines = [];
   const byMaterial = /* @__PURE__ */ new Map();
-  for (const l of input.lines || []) byMaterial.set(l.materialId, (byMaterial.get(l.materialId) || new import_decimal7.Decimal(0)).plus(positive(l.weight, "Each weight")));
+  for (const l of input.lines || []) byMaterial.set(l.materialId, (byMaterial.get(l.materialId) || new import_decimal8.Decimal(0)).plus(positive(l.weight, "Each weight")));
   for (const unitId of input.unitIds || []) {
     const unit = await tx.inventoryUnit.findUnique({ where: { id: unitId } });
     const won = await tx.inventoryUnit.updateMany({ where: { id: unitId, status: "available", yardId: input.fromYardId }, data: { status: "allocated", transferId: transfer.id } });
     if (!unit || won.count !== 1) refuse("A unit is no longer available to send.");
-    byMaterial.set(unit.materialId, (byMaterial.get(unit.materialId) || new import_decimal7.Decimal(0)).plus(String(unit.weight)));
+    byMaterial.set(unit.materialId, (byMaterial.get(unit.materialId) || new import_decimal8.Decimal(0)).plus(String(unit.weight)));
   }
   for (const [materialId, weight2] of byMaterial) {
     const m = await postMovement(tx, { yardId: input.fromYardId, materialId, kind: "transfer_out", weightDelta: weight2.negated(), transferId: transfer.id, referenceKey: `transfer:${transfer.id}:${materialId}:out`, actorId: ctx.actorId });
@@ -4601,7 +4973,7 @@ async function receiveTransferTx(ctx, input) {
   const lines = [];
   for (const line of sent) {
     const got = input.received?.find((r) => r.materialId === line.materialId);
-    const weight2 = got ? dec(got.weight) : new import_decimal7.Decimal(line.weight);
+    const weight2 = got ? dec(got.weight) : new import_decimal8.Decimal(line.weight);
     if (weight2.isNegative()) refuse("A received weight cannot be negative.");
     if (weight2.gt(0)) await postMovement(tx, { yardId: transfer.toYard, materialId: line.materialId, kind: "transfer_in", weightDelta: weight2, costDeltaCents: line.costCents, transferId: transfer.id, referenceKey: `transfer:${transfer.id}:${line.materialId}:in`, actorId: ctx.actorId, reason: weight2.equals(line.weight) ? "" : `Sent ${line.weight}, received ${weight2.toFixed(2)}` });
     lines.push({ ...line, receivedWeight: weight2.toFixed(2), differenceWeight: weight2.minus(line.weight).toFixed(2) });
@@ -4628,7 +5000,7 @@ async function releaseHoldTagTx(ctx, input) {
     if (!input.caseNumber && !tag.caseNumber) refuse("Enter the case number from the agency.");
   } else refuse(`This hold is ${tag.status}.`);
   await compareAndSet(ctx.tx, "holdTag", tag.id, ["held", "police_hold"], { status: "released", releasedAt: ctx.now, releasedById: ctx.actorId, releaseReason: reason, ...input.caseNumber ? { caseNumber: input.caseNumber } : {} });
-  await postMovement(ctx.tx, { yardId: tag.yard, materialId: tag.material, kind: "release", weightDelta: new import_decimal7.Decimal(String(tag.weight)).negated(), bucket: "held", referenceKey: `hold:${tag.id}:release`, ticketId: tag.ticket, actorId: ctx.actorId, reason });
+  await postMovement(ctx.tx, { yardId: tag.yard, materialId: tag.material, kind: "release", weightDelta: new import_decimal8.Decimal(String(tag.weight)).negated(), bucket: "held", referenceKey: `hold:${tag.id}:release`, ticketId: tag.ticket, actorId: ctx.actorId, reason });
   await refreshDuePayouts(ctx.tx, ctx.now, { ticketId: tag.ticket });
   await ctx.audit({ eventType: "hold.released", aggregateType: "HoldTag", aggregateId: tag.id, yardId: tag.yard, before: { status: tag.status }, reason });
   return ctx.tx.holdTag.findUnique({ where: { id: tag.id } });
@@ -4646,7 +5018,7 @@ async function policeHoldTx(ctx, input) {
       let tag = await ctx.tx.holdTag.findFirst({ where: { lineId: line.id, status: { in: ["held", "police_hold"] } } });
       if (!tag) {
         tag = await ctx.tx.holdTag.create({ data: { ticketId: ticket.id, lineId: line.id, yardId: ticket.yardId, materialId: line.materialId, weight: String(line.payWeight), kind: "police", status: "held" } });
-        await postMovement(ctx.tx, { yardId: ticket.yardId, materialId: line.materialId, kind: "hold", weightDelta: new import_decimal7.Decimal(String(line.payWeight)), bucket: "held", referenceKey: `hold:${tag.id}:place`, ticketId: ticket.id, ticketLineId: line.id, actorId: ctx.actorId, reason });
+        await postMovement(ctx.tx, { yardId: ticket.yardId, materialId: line.materialId, kind: "hold", weightDelta: new import_decimal8.Decimal(String(line.payWeight)), bucket: "held", referenceKey: `hold:${tag.id}:place`, ticketId: ticket.id, ticketLineId: line.id, actorId: ctx.actorId, reason });
       }
       tags.push({ ...tag, yard: tag.yardId, ticket: tag.ticketId, material: tag.materialId });
     }
@@ -4665,7 +5037,7 @@ async function seizeHoldTagTx(ctx, input) {
   if (tag.status !== "police_hold") refuse("Only material on police hold can be seized.");
   if (!String(input.caseNumber || "").trim()) refuse("Enter the case number.");
   await compareAndSet(ctx.tx, "holdTag", tag.id, "police_hold", { status: "seized", releasedAt: ctx.now, releasedById: ctx.actorId, releaseReason: input.reason || "Seized", caseNumber: input.caseNumber });
-  const weight2 = new import_decimal7.Decimal(String(tag.weight));
+  const weight2 = new import_decimal8.Decimal(String(tag.weight));
   await postMovement(ctx.tx, { yardId: tag.yard, materialId: tag.material, kind: "release", weightDelta: weight2.negated(), bucket: "held", referenceKey: `hold:${tag.id}:release`, ticketId: tag.ticket, actorId: ctx.actorId });
   await postMovement(ctx.tx, { yardId: tag.yard, materialId: tag.material, kind: "adjust", weightDelta: weight2.negated(), referenceKey: `hold:${tag.id}:seized`, ticketId: tag.ticket, actorId: ctx.actorId, reason: `Seized, case ${input.caseNumber}` });
   await ctx.audit({ eventType: "hold.seized", aggregateType: "HoldTag", aggregateId: tag.id, yardId: tag.yard, after: { caseNumber: input.caseNumber, weight: weight2.toFixed(2) }, reason: input.reason });
@@ -4986,7 +5358,7 @@ var accountResolvers = {
 init_access();
 init_command();
 init_money();
-var DAY = 864e5;
+var DAY2 = 864e5;
 function feeFor(kind, type) {
   if (!type) return 0;
   if (kind === "deliver") return type.deliveryFeeCents;
@@ -5233,11 +5605,11 @@ async function accrueContainerRental(tx, containerId, through) {
   if (!container?.placedOn || !container.accountId || !container.type) return 0;
   const perDay = container.type.rentalFeePerDayCents;
   if (perDay <= 0) return 0;
-  const freeUntil = new Date(new Date(container.placedOn).getTime() + container.type.freeRentalDays * DAY);
+  const freeUntil = new Date(new Date(container.placedOn).getTime() + container.type.freeRentalDays * DAY2);
   const from = container.rentalChargedThrough && new Date(container.rentalChargedThrough) > freeUntil ? new Date(container.rentalChargedThrough) : freeUntil;
-  const days = Math.floor((through.getTime() - from.getTime()) / DAY);
+  const days = Math.floor((through.getTime() - from.getTime()) / DAY2);
   if (days <= 0) return 0;
-  const until = new Date(from.getTime() + days * DAY);
+  const until = new Date(from.getTime() + days * DAY2);
   const won = await tx.container.updateMany({ where: { id: container.id, rentalChargedThrough: container.rentalChargedThrough }, data: { rentalChargedThrough: until } });
   if (won.count !== 1) return 0;
   await tx.accountCharge.create({ data: { accountId: container.accountId, kind: "rental", description: `Container ${container.number} rental, ${days} day${days === 1 ? "" : "s"}`, amountCents: perDay * days, containerId: container.id, serviceDate: until, referenceKey: `rental:${container.id}:${until.toISOString()}`, status: "open" } });
@@ -5435,8 +5807,8 @@ function dayBounds(date, timeZone) {
     const get = (t) => Number(parts.find((p) => p.type === t)?.value);
     return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - utc;
   };
-  const local2 = (day) => {
-    const guess = Date.UTC(y, m - 1, day);
+  const local2 = (day2) => {
+    const guess = Date.UTC(y, m - 1, day2);
     return new Date(guess - offsetAt(guess - offsetAt(guess)));
   };
   return { start: local2(d), end: local2(d + 1) };
@@ -5739,12 +6111,13 @@ var nonprofitResolvers = {
 };
 
 // features/keystone/commands/sales.ts
-var import_decimal8 = require("decimal.js");
+var import_decimal9 = require("decimal.js");
 init_access();
 init_command();
 init_inventory();
 init_sales();
 init_domain();
+init_staff_boards();
 init_ticketMath();
 var TRADER = "canManageSales";
 async function buyerAccountFor(tx, session, accountId) {
@@ -5785,7 +6158,11 @@ async function draftListingTx(ctx, input) {
   if (minimum && (minimum.isNegative() || minimum.gt(estimated))) refuse("The minimum cannot be more than the estimated weight.");
   const terms = input.terms || "fob_yard";
   if (!["fob_yard", "delivered"].includes(terms)) refuse("Choose FOB yard or delivered.");
-  const closesAt = input.closesAt ? new Date(input.closesAt) : null;
+  let closesAt = input.closesAt ? new Date(input.closesAt) : null;
+  if (closesAt && !Number.isNaN(closesAt.getTime()) && /^\d{4}-\d{2}-\d{2}$/.test(String(input.closesAt))) {
+    const zone = yard.timezone || "America/New_York";
+    closesAt = new Date(startOfLocalDay(new Date(closesAt.getTime() + 38 * 36e5), zone).getTime() - 1e3);
+  }
   if (closesAt && (Number.isNaN(closesAt.getTime()) || closesAt <= ctx.now)) refuse("The closing date must be in the future.");
   const unitIds = Array.from(new Set(input.unitIds || []));
   if (unitIds.length) {
@@ -5822,9 +6199,9 @@ async function setListingStatusTx(ctx, input) {
   if (!from[input.status]) refuse("Choose open, paused or closed.");
   const data = { status: input.status };
   if (input.status === "open" && listing.status === "draft") {
-    const est = listing.estimatedWeight === null ? null : new import_decimal8.Decimal(String(listing.estimatedWeight));
+    const est = listing.estimatedWeight === null ? null : new import_decimal9.Decimal(String(listing.estimatedWeight));
     const units = await ctx.tx.inventoryUnit.aggregate({ where: { listingId: listing.id, status: "available" }, _sum: { weight: true } });
-    const weight2 = units._sum.weight ? new import_decimal8.Decimal(String(units._sum.weight)) : est;
+    const weight2 = units._sum.weight ? new import_decimal9.Decimal(String(units._sum.weight)) : est;
     if (!weight2 || !weight2.gt(0)) refuse("Give the listing an estimated weight or attach tagged units.");
     data.availableWeight = weight2.toFixed(2);
   }
@@ -5844,7 +6221,7 @@ async function submitOfferTx(ctx, input) {
   let price2;
   if (input.buyNow) {
     if (!listing.buyNow || listing.askUnitPrice === null) refuse("This listing has no buy-now price.");
-    price2 = new import_decimal8.Decimal(String(listing.askUnitPrice));
+    price2 = new import_decimal9.Decimal(String(listing.askUnitPrice));
   } else {
     if (!listing.allowOffers) refuse("This listing does not take offers.");
     if (input.unitPrice === void 0 || input.unitPrice === null || input.unitPrice === "") refuse("Enter your price.");
@@ -5883,9 +6260,9 @@ async function acceptOfferInner(ctx, offerId, expected) {
   const listing = await lockRow(tx, "Listing", offer.listing);
   if (!listing || listing.status !== "open") refuse("The listing is no longer open.");
   const useCounter = offer.status === "countered";
-  const weight2 = new import_decimal8.Decimal(String(useCounter && offer.counterWeight !== null ? offer.counterWeight : offer.weight));
-  const price2 = new import_decimal8.Decimal(String(useCounter && offer.counterUnitPrice !== null ? offer.counterUnitPrice : offer.unitPrice));
-  const availableWeight = new import_decimal8.Decimal(String(listing.availableWeight));
+  const weight2 = new import_decimal9.Decimal(String(useCounter && offer.counterWeight !== null ? offer.counterWeight : offer.weight));
+  const price2 = new import_decimal9.Decimal(String(useCounter && offer.counterUnitPrice !== null ? offer.counterUnitPrice : offer.unitPrice));
+  const availableWeight = new import_decimal9.Decimal(String(listing.availableWeight));
   if (weight2.gt(availableWeight)) refuse(`Only ${availableWeight.toFixed(2)} is left on this listing.`);
   const remaining = availableWeight.minus(weight2);
   await tx.listing.update({ where: { id: listing.id }, data: { availableWeight: remaining.toFixed(2), ...remaining.isZero() ? { status: "sold_out" } : {} } });
@@ -5987,7 +6364,7 @@ async function confirmOrderInner(ctx, orderId) {
   if (!order || order.status !== "draft") refuse("Only a draft order can be confirmed.");
   const lines = await ctx.tx.salesOrderLine.findMany({ where: { orderId } });
   for (const line of lines) {
-    const weight2 = new import_decimal8.Decimal(String(line.weight));
+    const weight2 = new import_decimal9.Decimal(String(line.weight));
     await postMovement(ctx.tx, { yardId: order.yard, materialId: line.materialId, kind: "hold", weightDelta: weight2, bucket: "reserved", referenceKey: `order:${orderId}:line:${line.id}:reserve`, actorId: ctx.actorId, reason: `Order ${order.number}` });
     await ctx.tx.salesOrderLine.update({ where: { id: line.id }, data: { reservedWeight: weight2.toFixed(2) } });
   }
@@ -6005,7 +6382,7 @@ async function cancelSalesOrderTx(ctx, input) {
   if (!order) refuse("Order not found.");
   const lines = await ctx.tx.salesOrderLine.findMany({ where: { orderId: order.id } });
   for (const line of lines) {
-    const reserved = new import_decimal8.Decimal(String(line.reservedWeight));
+    const reserved = new import_decimal9.Decimal(String(line.reservedWeight));
     if (reserved.gt(0)) await postMovement(ctx.tx, { yardId: order.yard, materialId: line.materialId, kind: "release", weightDelta: reserved.negated(), bucket: "reserved", referenceKey: `order:${order.id}:line:${line.id}:cancel`, actorId: ctx.actorId, reason });
     await ctx.tx.salesOrderLine.update({ where: { id: line.id }, data: { reservedWeight: "0" } });
     if (line.listingId) await ctx.tx.$executeRawUnsafe(`UPDATE "Listing" SET "availableWeight" = "availableWeight" + $1::numeric, "status" = CASE WHEN "status" = 'sold_out' THEN 'open' ELSE "status" END WHERE "id" = $2`, String(line.weight), line.listingId);
@@ -6068,7 +6445,7 @@ async function recordDeliveryTx(ctx, input) {
   if (!shipment) refuse("Shipment not found.");
   if (!["released", "loaded"].includes(shipment.status)) refuse("Only a released shipment can be delivered.");
   const order = await tx.salesOrder.findUnique({ where: { id: shipment.order }, include: { lines: true } });
-  const received = input.receivedWeight ? dec(input.receivedWeight) : new import_decimal8.Decimal(String(shipment.shippedWeight));
+  const received = input.receivedWeight ? dec(input.receivedWeight) : new import_decimal9.Decimal(String(shipment.shippedWeight));
   await compareAndSet(tx, "shipment", shipment.id, ["released", "loaded"], { status: "delivered", receivedWeight: received.toFixed(2), receivedGradeNote: input.gradeNote || "", deliveredAt: ctx.now });
   const diff = received.minus(String(shipment.shippedWeight));
   let adjustmentCents = 0;
@@ -6076,7 +6453,7 @@ async function recordDeliveryTx(ctx, input) {
     const settings = await businessSettings(tx);
     const base = settings.weightUnit === "kg" ? "kg" : "lb";
     const shipped = Array.isArray(shipment.lines) ? shipment.lines : [];
-    const total = new import_decimal8.Decimal(String(shipment.shippedWeight));
+    const total = new import_decimal9.Decimal(String(shipment.shippedWeight));
     const invoice = await lockRow(tx, "Invoice", shipment.invoice);
     for (const s of shipped) {
       const line = order.lines.find((l) => l.materialId === s.materialId);
@@ -6208,7 +6585,8 @@ var salesResolvers = {
 init_access();
 init_command();
 init_domain();
-var db = (c) => c.sudo().prisma;
+init_pricing();
+var db2 = (c) => c.sudo().prisma;
 async function yardBySlugOrId(prisma, yard) {
   if (yard) {
     const y = await prisma.yard.findFirst({ where: { OR: [{ slug: yard }, { id: yard }], status: "active" } });
@@ -6509,7 +6887,7 @@ var publicQueryDefs = `
 var publicResolvers = {
   Query: {
     publicPriceBoard: async (_, a, c) => {
-      const board = await publicPriceBoard(db(c), a.yardSlug ?? a.yard);
+      const board = await publicPriceBoard(db2(c), a.yardSlug ?? a.yard);
       const ids = board.items.map((i) => i.materialId);
       if (ids.length) {
         const rows = await c.sudo().query.Material.findMany({ where: { id: { in: ids } }, query: "id image { url }" });
@@ -6518,22 +6896,22 @@ var publicResolvers = {
       }
       return board;
     },
-    publicYardRules: (_, a, c) => publicYardRules(db(c), a.yardSlug ?? a.yard),
-    publicMaterial: (_, a, c) => publicMaterial(db(c), a.slug),
-    publicPriceHistory: (_, a, c) => publicPriceHistory(db(c), { ...a, yard: a.yardSlug ?? a.yard }),
-    marketListings: (_, _a, c) => marketListings(db(c), c.session),
-    marketListing: (_, a, c) => marketListing(db(c), c.session, a.id),
-    publicNonprofits: (_, _a, c) => publicNonprofits(db(c)),
-    publicCampaign: (_, a, c) => publicCampaign(db(c), a.slug),
-    lookupTicketReceipt: (_, a, c) => lookupTicketReceipt(db(c), a),
+    publicYardRules: (_, a, c) => publicYardRules(db2(c), a.yardSlug ?? a.yard),
+    publicMaterial: (_, a, c) => publicMaterial(db2(c), a.slug),
+    publicPriceHistory: (_, a, c) => publicPriceHistory(db2(c), { ...a, yard: a.yardSlug ?? a.yard }),
+    marketListings: (_, _a, c) => marketListings(db2(c), c.session),
+    marketListing: (_, a, c) => marketListing(db2(c), c.session, a.id),
+    publicNonprofits: (_, _a, c) => publicNonprofits(db2(c)),
+    publicCampaign: (_, a, c) => publicCampaign(db2(c), a.slug),
+    lookupTicketReceipt: (_, a, c) => lookupTicketReceipt(db2(c), a),
     publicBusiness: async (_, _a, c) => {
-      const s = await businessSettings(db(c));
+      const s = await businessSettings(db2(c));
       const withLogo = s.id ? await c.sudo().query.BusinessSettings.findOne({ where: { id: s.id }, query: "logo { url }" }).catch(() => null) : null;
       return { logoUrl: withLogo?.logo?.url || null, timezone: s.timezone || "America/New_York", name: s.name || "", legalName: s.legalName || "", about: s.about || "", supportEmail: s.supportEmail || "", supportPhone: s.supportPhone || "", isNonprofit: Boolean(s.isNonprofit), ein: s.isNonprofit ? s.ein || "" : "", weightUnit: s.weightUnit || "lb", currencyCode: s.currencyCode || "USD", marketVisibility: s.marketVisibility || "public_without_prices" };
     },
     myDonationReceipt: async (_, a, c) => {
       if (!c.session?.itemId) throw new CommandError("Sign in first.", "UNAUTHENTICATED");
-      const prisma = db(c);
+      const prisma = db2(c);
       const d = await prisma.donation.findUnique({ where: { id: a.donationId }, include: { seller: true } });
       const staff = isStaff(c.session) && (hasFlag(c.session, "canManageAccounts") || hasFlag(c.session, "canManageFinance"));
       if (!d || !staff && d.seller?.userId !== c.session.itemId) throw new CommandError("Donation not found.", "NOT_FOUND");
@@ -6543,7 +6921,7 @@ var publicResolvers = {
 };
 
 // features/keystone/commands/onboarding.ts
-var import_decimal10 = require("decimal.js");
+var import_decimal11 = require("decimal.js");
 init_access();
 init_command();
 
@@ -6697,12 +7075,13 @@ var TIER_LISTS = [
 ];
 
 // features/keystone/commands/pricing.ts
-var import_decimal9 = require("decimal.js");
+var import_decimal10 = require("decimal.js");
 init_command();
+init_catalog();
 var price = (v, label) => {
   let d;
   try {
-    d = new import_decimal9.Decimal(String(v ?? "").trim());
+    d = new import_decimal10.Decimal(String(v ?? "").trim());
   } catch {
     refuse(`Enter a price for ${label}.`);
   }
@@ -6902,7 +7281,7 @@ async function onboardPricesTx(ctx, s1) {
   const yard = await tx.yard.findUnique({ where: { id: s1.yardId } });
   const matIds = Object.fromEntries((await tx.material.findMany({ where: { code: { in: materials.map((m) => m.code) } }, select: { id: true, code: true } })).map((m) => [m.code, m.id]));
   const toUnitPrice = (m, factor = 1) => {
-    let p = new import_decimal10.Decimal(m.price);
+    let p = new import_decimal11.Decimal(m.price);
     if (weightUnit === "kg" && m.unit === "lb") p = p.times("2.20462");
     if (weightUnit === "kg" && m.unit === "net_ton") p = p.times("1.10231");
     return p.times(factor).toDecimalPlaces(m.unit === "each" || m.unit === "net_ton" ? 2 : 3).toFixed();
@@ -6946,7 +7325,7 @@ async function onboardEquipmentTx(ctx, s1, input) {
   for (const f2 of CONTAINER_FLEET) {
     for (let i = 1; i <= f2.count; i++) {
       const number = `${f2.prefix}-${String(i).padStart(3, "0")}`;
-      await tx.container.upsert({ where: { number }, create: { number, typeId: typeIds[f2.type], homeYardId: yard.id, status: "in_yard", tareWeight: weightUnit === "kg" ? new import_decimal10.Decimal(f2.tare).div("2.20462").toFixed(0) : f2.tare }, update: {} });
+      await tx.container.upsert({ where: { number }, create: { number, typeId: typeIds[f2.type], homeYardId: yard.id, status: "in_yard", tareWeight: weightUnit === "kg" ? new import_decimal11.Decimal(f2.tare).div("2.20462").toFixed(0) : f2.tare }, update: {} });
     }
   }
   const trucks = [{ name: "Roll-off 1", plate: "", kind: "roll_off" }, { name: "Flatbed 1", plate: "", kind: "flatbed" }];
@@ -6992,295 +7371,199 @@ var onboardingResolvers = {
   }
 };
 
-// features/keystone/commands/staff-boards.ts
-var import_decimal11 = require("decimal.js");
+// features/keystone/commands/index.ts
+init_staff_boards();
+
+// features/keystone/commands/staff-desks.ts
 init_access();
 init_command();
-init_domain();
-var db2 = (c) => c.sudo().prisma;
-var DAY2 = 864e5;
-var staffOnly = (c, ...flags) => {
+init_staff_boards();
+var db3 = (c) => c.sudo().prisma;
+var DAY3 = 864e5;
+var staffOnly2 = (c, ...flags) => {
   if (!isStaff(c.session)) throw new CommandError("Staff only.", "FORBIDDEN");
   if (flags.length && !flags.some((f2) => hasFlag(c.session, f2))) throw new CommandError("Your role cannot see this.", "FORBIDDEN");
 };
-var sellerName = (s) => s ? `${s.firstName} ${s.lastName}`.trim() : null;
-function startOfLocalDay(now, timeZone) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now).map((p) => [p.type, p.value]));
-  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
-  const offset = asUtc - now.getTime();
-  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) - offset);
+async function settlementPayouts(prisma) {
+  const rows = await prisma.payout.findMany({
+    where: { settlementId: { not: null }, status: "ready" },
+    include: { account: { select: { id: true, name: true } }, settlement: { select: { id: true, number: true } } },
+    orderBy: { createdAt: "asc" },
+    take: 200
+  });
+  return rows.map((p) => ({ payoutId: p.id, settlementId: p.settlementId, settlementNumber: p.settlement?.number ?? null, accountId: p.accountId, accountName: p.account?.name || null, amountCents: p.amountCents, createdAt: p.createdAt }));
 }
-async function scaleHouseBoard(prisma, yardId, now = /* @__PURE__ */ new Date()) {
+async function shipmentsToLoad(prisma, yardId) {
+  const rows = await prisma.shipment.findMany({
+    where: { status: "scheduled", order: { yardId, status: { in: ["confirmed", "in_fulfilment"] } } },
+    include: { order: { include: { account: { select: { name: true } }, lines: { select: { materialName: true, weight: true, shippedWeight: true } } } } },
+    orderBy: [{ scheduledFor: "asc" }, { createdAt: "asc" }],
+    take: 100
+  });
+  return rows.map((s) => ({
+    shipmentId: s.id,
+    number: s.number,
+    orderNumber: s.order?.number ?? null,
+    buyerName: s.order?.account?.name || null,
+    carrier: s.carrier || "",
+    truckPlate: s.truckPlate || "",
+    scheduledFor: s.scheduledFor,
+    materials: (s.order?.lines || []).map((l) => `${l.materialName} ${String(l.weight)}`)
+  }));
+}
+async function dispatchDrivers(prisma, yardId) {
+  const rows = await prisma.user.findMany({ where: { role: { canDriveJobs: true }, OR: [{ yards: { some: { id: yardId } } }, { role: { canManageSettings: true } }] }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 200 });
+  return rows.map((u) => ({ id: u.id, name: u.name }));
+}
+async function inventoryReviewQueue(prisma, yardId) {
+  const rows = await prisma.inventoryMovement.findMany({ where: { yardId, needsReview: true }, include: { material: { select: { name: true } } }, orderBy: { occurredAt: "desc" }, take: 200 });
+  if (!rows.length) return [];
+  const seen = new Set((await prisma.auditEvent.findMany({ where: { eventType: "inventory.reviewed", aggregateId: { in: rows.map((r) => r.id) } }, select: { aggregateId: true } })).map((e) => e.aggregateId));
+  return rows.filter((r) => !seen.has(r.id)).map((r) => ({ movementId: r.id, materialName: r.material?.name || "", kind: r.kind, weightDelta: String(r.weightDelta), weightAfter: String(r.weightAfter), reason: r.reason || "", occurredAt: r.occurredAt }));
+}
+var person = (s) => s ? `${s.firstName} ${s.lastName}`.trim() : null;
+async function jobCards(prisma, scope, now = /* @__PURE__ */ new Date()) {
+  const rows = await prisma.dispatchJob.findMany({
+    where: { ...scope.yardId ? { yardId: scope.yardId } : {}, ...scope.driverId ? { driverId: scope.driverId } : {}, OR: [{ status: { in: ["planned", "assigned", "en_route", "on_site"] } }, { completedAt: { gte: new Date(now.getTime() - 7 * DAY3) } }, { status: "cancelled", updatedAt: { gte: new Date(now.getTime() - 7 * DAY3) } }] },
+    include: {
+      yard: { select: { name: true, timezone: true } },
+      driver: { select: { id: true, name: true } },
+      truck: { select: { id: true, name: true, plate: true } },
+      dropContainer: { select: { number: true } },
+      pickContainer: { select: { number: true } },
+      site: true,
+      request: { include: { account: { select: { name: true } }, seller: { select: { firstName: true, lastName: true, phone: true } }, containerType: { select: { id: true, name: true } }, site: true } },
+      shipment: { include: { order: { include: { account: { select: { name: true } } } } } }
+    },
+    orderBy: [{ scheduledDate: "asc" }, { sequence: "asc" }, { number: "asc" }],
+    take: 300
+  });
+  return rows.map((j) => {
+    const site = j.site || j.request?.site;
+    return {
+      jobId: j.id,
+      number: j.number,
+      kind: j.kind,
+      status: j.status,
+      scheduledDate: j.scheduledDate,
+      sequence: j.sequence || 0,
+      yardName: j.yard?.name || "",
+      timezone: j.yard?.timezone || null,
+      driverId: j.driver?.id || null,
+      driverName: j.driver?.name || null,
+      truckId: j.truck?.id || null,
+      truckName: j.truck ? `${j.truck.name}${j.truck.plate ? ` (${j.truck.plate})` : ""}` : null,
+      dropContainerNumber: j.dropContainer?.number || null,
+      pickContainerNumber: j.pickContainer?.number || null,
+      containerTypeId: j.request?.containerType?.id || null,
+      containerTypeName: j.request?.containerType?.name || null,
+      customerName: j.request?.account?.name || person(j.request?.seller) || j.shipment?.order?.account?.name || null,
+      requestNumber: j.request?.number ?? null,
+      address: site ? [site.addressLine1, site.addressLine2, site.city, site.region, site.postalCode].filter(Boolean).join(", ") : j.shipment?.order?.shipTo || "",
+      contact: site ? [site.contactName, site.contactPhone].filter(Boolean).join(" \xB7 ") : j.request?.seller?.phone || "",
+      notes: [j.request?.itemsDescription, j.request?.accessNotes || site?.accessNotes].filter(Boolean).join(" \xB7 "),
+      startedAt: j.startedAt,
+      arrivedAt: j.arrivedAt,
+      completedAt: j.completedAt,
+      failureReason: j.failureReason || "",
+      driverNotes: j.driverNotes || "",
+      signedName: j.signedName || ""
+    };
+  });
+}
+var day = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? /* @__PURE__ */ new Date(`${value}T12:00:00Z`) : null;
+async function yardNumbers(prisma, yardId, from, to) {
   const yard = await prisma.yard.findUnique({ where: { id: yardId } });
-  if (!yard) refuse("Yard not found.");
-  const dayStart = startOfLocalDay(now, yard.timezone || "America/New_York");
-  const dayEnd = new Date(dayStart.getTime() + DAY2);
-  const visits = await prisma.visit.findMany({
-    where: { yardId, status: { in: ["booked", "arrived"] }, plannedDate: { gte: new Date(dayStart.getTime() - DAY2), lt: dayEnd } },
-    include: { seller: true, vehicle: true },
-    orderBy: [{ status: "asc" }, { plannedDate: "asc" }]
-  });
-  const visitIdsWithTicket = new Set((await prisma.scaleTicket.findMany({ where: { visitId: { in: visits.map((v) => v.id) } }, select: { visitId: true } })).map((t) => t.visitId));
-  const checkedIn = visits.filter((v) => !visitIdsWithTicket.has(v.id)).map((v) => ({
-    visitId: v.id,
-    code: v.code,
-    status: v.status,
-    sellerId: v.sellerId,
-    sellerName: sellerName(v.seller),
-    plannedDate: v.plannedDate,
-    vehiclePlate: v.vehicle?.plate || null,
-    expectedItems: Array.isArray(v.expectedItems) ? v.expectedItems.map((i) => i?.materialName || i?.name || String(i)).filter(Boolean) : []
-  }));
-  const open = await prisma.scaleTicket.findMany({
-    where: { yardId, status: "open" },
-    include: { seller: true, account: true, lines: { select: { id: true, amountCents: true, payWeight: true } }, weighEvents: { select: { id: true } } },
-    orderBy: { createdAt: "asc" },
-    take: 200
-  });
-  const card = (t) => ({
-    ticketId: t.id,
-    number: formatTicketNumber(yard.code, t.direction, t.number),
-    direction: t.direction,
-    sellerId: t.sellerId,
-    sellerName: sellerName(t.seller),
-    accountId: t.accountId,
-    accountName: t.account?.name || null,
-    vehiclePlate: t.vehiclePlate || null,
-    lineCount: t.lines.length,
-    totalCents: t.lines.reduce((s, l) => s + (l.amountCents || 0), 0),
-    payWeight: t.lines.reduce((s, l) => s.plus(String(l.payWeight || 0)), new import_decimal11.Decimal(0)).toFixed(),
-    openedAt: t.createdAt,
-    minutesOpen: Math.floor((now.getTime() - new Date(t.createdAt).getTime()) / 6e4)
-  });
-  const weighing = open.filter((t) => t.lines.length === 0).map((t) => ({ ...card(t), missing: [] }));
-  const ready = open.filter((t) => t.lines.length > 0);
-  const readyToComplete = [];
-  for (const t of ready) {
-    const { items } = await ticketComplianceChecklist(prisma, t.id, now);
-    readyToComplete.push({ ...card(t), missing: items });
-  }
-  const payouts = await prisma.payout.findMany({
-    where: { status: { in: ["ready", "held"] }, ticket: { yardId } },
-    include: { ticket: true, seller: true, account: true },
-    orderBy: { createdAt: "asc" },
-    take: 200
-  });
-  const readyToPay = payouts.map((p) => ({
-    payoutId: p.id,
-    ticketId: p.ticketId,
-    number: p.ticket ? formatTicketNumber(yard.code, p.ticket.direction, p.ticket.number) : null,
-    sellerName: sellerName(p.seller),
-    accountName: p.account?.name || null,
-    amountCents: p.amountCents,
-    status: p.status,
-    releaseAt: p.releaseAt,
-    allowedMethods: Array.isArray(p.allowedMethods) ? p.allowedMethods : [],
-    completedAt: p.ticket?.completedAt || null
-  }));
-  return { yardId, yardName: yard.name, generatedAt: now, checkedIn, weighing, readyToComplete, readyToPay };
-}
-async function drawerState(prisma, session, yardId) {
-  const drawers = await prisma.cashDrawer.findMany({ where: { yardId, isActive: true }, orderBy: { name: "asc" } });
-  const out = [];
-  for (const d of drawers) {
-    const s = await prisma.cashDrawerSession.findFirst({ where: { drawerId: d.id, status: { in: ["open", "counting"] } }, include: { cashier: { select: { id: true, name: true } } } });
-    const last = s ? null : await prisma.cashDrawerSession.findFirst({ where: { drawerId: d.id, status: "closed" }, orderBy: { closedAt: "desc" }, include: { cashier: { select: { name: true } }, approvedBy: { select: { name: true } } } });
-    const events = s ? await prisma.cashDrawerEvent.findMany({ where: { sessionId: s.id }, orderBy: { createdAt: "desc" }, take: 25 }) : [];
-    const totals = s ? await prisma.cashDrawerEvent.groupBy({ by: ["kind"], where: { sessionId: s.id }, _sum: { amountCents: true }, _count: true }) : [];
-    out.push({
-      drawerId: d.id,
-      name: d.name,
-      session: s ? {
-        id: s.id,
-        status: s.status,
-        cashierId: s.cashierId,
-        cashierName: s.cashier?.name || null,
-        isMine: s.cashierId === session?.itemId,
-        openingFloatCents: s.openingFloatCents,
-        expectedCents: s.expectedCents,
-        countedCents: s.countedCents,
-        varianceCents: s.varianceCents,
-        openedAt: s.openedAt,
-        totals: totals.map((t) => ({ kind: t.kind, count: t._count, amountCents: t._sum.amountCents || 0 })),
-        events: events.map((e) => ({ id: e.id, kind: e.kind, amountCents: e.amountCents, note: e.note, payoutId: e.payoutId, ticketId: e.ticketId, createdAt: e.createdAt }))
-      } : null,
-      lastClosed: last ? { id: last.id, closedAt: last.closedAt, cashierName: last.cashier?.name || null, countedCents: last.countedCents, varianceCents: last.varianceCents, approvedByName: last.approvedBy?.name || null } : null
-    });
-  }
-  const pendingApproval = await prisma.cashDrawerSession.count({ where: { status: "counting", drawer: { yardId } } });
-  return { yardId, drawers: out, pendingApproval };
-}
-async function priceBoardGrid(prisma, priceListId, now = /* @__PURE__ */ new Date()) {
-  const list12 = await prisma.priceList.findUnique({ where: { id: priceListId }, include: { yard: true } });
-  if (!list12) refuse("Price list not found.");
-  const materials = await prisma.material.findMany({ where: { isActive: true }, include: { category: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
-  const entries = await prisma.priceEntry.findMany({ where: { priceListId, effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "desc" }, include: { publishedBy: { select: { name: true } } } });
-  const scheduled = await prisma.priceEntry.findMany({ where: { priceListId, effectiveFrom: { gt: now } }, orderBy: { effectiveFrom: "asc" } });
-  const byMat = /* @__PURE__ */ new Map();
-  for (const e of entries) byMat.set(e.materialId, [...byMat.get(e.materialId) || [], e]);
-  let lastPublishedAt = null;
-  const rows = materials.map((m) => {
-    const hist = byMat.get(m.id) || [];
-    const cur = hist.find((e) => !e.effectiveTo || new Date(e.effectiveTo) > now) || null;
-    const prev = cur ? hist.find((e) => e.id !== cur.id && new Date(e.effectiveFrom) < new Date(cur.effectiveFrom)) || null : null;
-    const next = scheduled.find((e) => e.materialId === m.id) || null;
-    if (cur && (!lastPublishedAt || new Date(cur.effectiveFrom) > lastPublishedAt)) lastPublishedAt = new Date(cur.effectiveFrom);
-    const curP = cur ? new import_decimal11.Decimal(String(cur.unitPrice)) : null;
-    const prevP = prev ? new import_decimal11.Decimal(String(prev.unitPrice)) : null;
-    return {
-      materialId: m.id,
-      materialName: m.name,
-      code: m.code,
-      categoryName: m.category?.name || null,
-      direction: m.direction,
-      defaultUnit: m.defaultUnit,
-      materialIsPublic: m.isPublic,
-      unit: cur?.unit || m.defaultUnit,
-      unitPrice: curP?.toFixed() ?? null,
-      unitPriceHigh: cur?.unitPriceHigh != null ? new import_decimal11.Decimal(String(cur.unitPriceHigh)).toFixed() : null,
-      isPublic: cur ? cur.isPublic : m.isPublic,
-      effectiveFrom: cur?.effectiveFrom || null,
-      publishedByName: cur?.publishedBy?.name || null,
-      previousPrice: prevP?.toFixed() ?? null,
-      change: curP && prevP ? curP.minus(prevP).toFixed() : null,
-      scheduledPrice: next ? new import_decimal11.Decimal(String(next.unitPrice)).toFixed() : null,
-      scheduledFrom: next?.effectiveFrom || null
-    };
-  });
-  return { priceListId: list12.id, name: list12.name, kind: list12.kind, yardId: list12.yardId, yardName: list12.yard?.name || null, lastPublishedAt, rows };
-}
-async function searchSellers(prisma, q, limit = 25) {
-  const raw = String(q || "").trim().slice(0, 80);
-  if (raw.length < 2) return [];
-  const take = Math.min(Math.max(1, Math.trunc(limit) || 25), 50);
-  const name = raw.toLowerCase().replace(/\s+/g, " ");
-  const norm = normalizeId(raw);
-  const digits = raw.replace(/\D/g, "");
-  const hits = /* @__PURE__ */ new Map();
-  const add = (ids2, why) => ids2.forEach((id) => {
-    if (id) hits.set(id, (hits.get(id) || /* @__PURE__ */ new Set()).add(why));
-  });
-  const tokens = name.split(" ").filter(Boolean);
-  add((await prisma.seller.findMany({ where: { AND: tokens.map((t) => ({ searchName: { contains: t } })) }, select: { id: true }, take })).map((s) => s.id), "name");
-  if (norm.length >= 3) {
-    add((await prisma.identityDocument.findMany({ where: { numberNormalized: { contains: norm } }, select: { sellerId: true }, take })).map((d) => d.sellerId), "id_number");
-    const plates = await prisma.$queryRaw`SELECT DISTINCT "seller" AS "sellerId" FROM "Vehicle" WHERE "seller" IS NOT NULL AND upper(regexp_replace("plate", '[^A-Za-z0-9]', '', 'g')) LIKE ${`%${norm}%`} LIMIT ${take}`;
-    add(plates.map((p) => p.sellerId), "plate");
-    const ticketPlates = await prisma.$queryRaw`SELECT DISTINCT "seller" AS "sellerId" FROM "ScaleTicket" WHERE "seller" IS NOT NULL AND upper(regexp_replace("vehiclePlate", '[^A-Za-z0-9]', '', 'g')) LIKE ${`%${norm}%`} LIMIT ${take}`;
-    add(ticketPlates.map((p) => p.sellerId), "plate");
-  }
-  if (digits.length >= 4) {
-    const phones = await prisma.$queryRaw`SELECT "id" FROM "Seller" WHERE regexp_replace("phone", '[^0-9]', '', 'g') LIKE ${`%${digits}%`} LIMIT ${take}`;
-    add(phones.map((p) => p.id), "phone");
-  }
-  const ids = [...hits.keys()].slice(0, take);
-  if (!ids.length) return [];
-  const sellers = await prisma.seller.findMany({
-    where: { id: { in: ids } },
-    include: { identityDocuments: { where: { isCurrent: true }, take: 1 }, vehicles: { where: { isRemoved: false }, select: { plate: true, plateRegion: true } } }
-  });
-  const last = await prisma.scaleTicket.groupBy({ by: ["sellerId"], where: { sellerId: { in: ids }, status: { in: ["completed", "settled"] } }, _max: { completedAt: true }, _count: true });
-  const lastBy = new Map(last.map((l) => [l.sellerId, l]));
-  const rank = (why) => why.has("id_number") ? 0 : why.has("plate") ? 1 : why.has("phone") ? 2 : 3;
-  return sellers.map((s) => {
-    const doc = s.identityDocuments[0];
-    const l = lastBy.get(s.id);
-    return {
-      id: s.id,
-      name: sellerName(s),
-      phone: s.phone || null,
-      email: s.email || null,
-      city: s.city || null,
-      status: s.status,
-      idVerification: s.idVerification,
-      matchedOn: [...hits.get(s.id) || []],
-      idKind: doc?.kind || null,
-      idLast4: doc ? String(doc.number).slice(-4) : null,
-      idExpiresOn: doc?.expiresOn || null,
-      plates: s.vehicles.map((v) => [v.plate, v.plateRegion].filter(Boolean).join(" ")),
-      lastTicketAt: l?._max?.completedAt || null,
-      ticketCount: l?._count || 0
-    };
-  }).sort((a, b) => rank(new Set(a.matchedOn)) - rank(new Set(b.matchedOn)) || a.name.localeCompare(b.name));
-}
-async function collectQueue(prisma, yardId) {
-  const yard = await prisma.yard.findUnique({ where: { id: yardId }, select: { code: true } });
   if (!yard) throw new CommandError("Yard not found.", "NOT_FOUND");
-  const rows = await prisma.invoice.findMany({
-    where: { kind: "fee_ticket", status: { in: ["open", "partially_paid"] }, ticket: { yardId } },
-    include: { ticket: { select: { id: true, direction: true, number: true } }, seller: { select: { firstName: true, lastName: true } }, account: { select: { name: true } } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 200
-  });
-  return rows.map((i) => ({
-    invoiceId: i.id,
-    number: i.number,
-    ticketId: i.ticketId,
-    ticketNumber: i.ticket ? formatTicketNumber(yard.code, i.ticket.direction, i.ticket.number) : null,
-    sellerName: sellerName(i.seller),
-    accountName: i.account?.name || null,
-    totalCents: i.totalCents,
-    paidCents: i.paidCents,
-    balanceCents: Math.max(0, i.totalCents - i.paidCents),
-    dueOn: i.dueOn,
-    createdAt: i.createdAt
-  }));
+  const a = day(from);
+  const b = day(to);
+  if (!a || !b || b < a || b.getTime() - a.getTime() > 400 * DAY3) throw new CommandError("Choose a range of up to 400 days.", "COMMAND_REFUSED");
+  const tz = yard.timezone || "America/New_York";
+  const gte = startOfLocalDay(a, tz);
+  const lt = new Date(startOfLocalDay(b, tz).getTime() + DAY3);
+  const range = { gte, lt };
+  const done = { in: ["completed", "settled"] };
+  const lines = (direction) => prisma.ticketLine.groupBy({ by: ["materialName"], where: { ticket: { yardId, direction, status: done, completedAt: range } }, _sum: { payWeight: true, amountCents: true }, _count: { _all: true } });
+  const [bought, shipped, tickets, voided, paid, collected, drawers] = await Promise.all([
+    lines("inbound"),
+    lines("outbound"),
+    prisma.scaleTicket.groupBy({ by: ["direction"], where: { yardId, status: done, completedAt: range }, _count: { _all: true }, _sum: { totalCents: true } }),
+    prisma.scaleTicket.count({ where: { yardId, status: "voided", updatedAt: range } }),
+    prisma.payout.groupBy({ by: ["method"], where: { status: "paid", paidAt: range, ticket: { yardId } }, _count: { _all: true }, _sum: { amountCents: true } }),
+    prisma.payment.groupBy({ by: ["method"], where: { status: "succeeded", receivedAt: range, invoice: { OR: [{ ticket: { yardId } }, { shipment: { order: { yardId } } }, { serviceRequest: { yardId } }] } }, _count: { _all: true }, _sum: { amountCents: true } }),
+    prisma.cashDrawerSession.aggregate({ where: { status: "closed", closedAt: range, drawer: { yardId } }, _count: { _all: true }, _sum: { varianceCents: true } })
+  ]);
+  const material = (rows) => rows.map((r) => ({ label: r.materialName || "Other", count: r._count._all, weight: String(r._sum.payWeight ?? 0), cents: r._sum.amountCents || 0 })).sort((x, y) => y.cents - x.cents);
+  const method = (rows) => rows.map((r) => ({ label: r.method || "other", count: r._count._all, weight: null, cents: r._sum.amountCents || 0 })).sort((x, y) => y.cents - x.cents);
+  const of = (direction) => tickets.find((t) => t.direction === direction);
+  return {
+    from,
+    to,
+    bought: material(bought),
+    shipped: material(shipped),
+    paidOut: method(paid),
+    collected: method(collected),
+    inboundTickets: of("inbound")?._count._all || 0,
+    inboundCents: of("inbound")?._sum.totalCents || 0,
+    outboundTickets: of("outbound")?._count._all || 0,
+    outboundCents: of("outbound")?._sum.totalCents || 0,
+    voidedTickets: voided,
+    drawersClosed: drawers._count._all,
+    drawerVarianceCents: drawers._sum.varianceCents || 0
+  };
 }
-var staffBoardTypeDefs = `
-  type ScaleHouseVisitCard { visitId: ID!, code: String, status: String!, sellerId: ID, sellerName: String, plannedDate: DateTime, vehiclePlate: String, expectedItems: [String!]! }
-  type ScaleHouseTicketCard { ticketId: ID!, number: String!, direction: String!, sellerId: ID, sellerName: String, accountId: ID, accountName: String, vehiclePlate: String, lineCount: Int!, totalCents: Int!, payWeight: String!, openedAt: DateTime!, minutesOpen: Int!, missing: [ComplianceItem!]! }
-  type ScaleHousePayoutCard { payoutId: ID!, ticketId: ID, number: String, sellerName: String, accountName: String, amountCents: Int!, status: String!, releaseAt: DateTime, allowedMethods: [String!]!, completedAt: DateTime }
-  type ScaleHouseBoard { yardId: ID!, yardName: String!, generatedAt: DateTime!, checkedIn: [ScaleHouseVisitCard!]!, weighing: [ScaleHouseTicketCard!]!, readyToComplete: [ScaleHouseTicketCard!]!, readyToPay: [ScaleHousePayoutCard!]! }
-
-  type DrawerEventRow { id: ID!, kind: String!, amountCents: Int!, note: String, payoutId: ID, ticketId: ID, createdAt: DateTime! }
-  type DrawerKindTotal { kind: String!, count: Int!, amountCents: Int! }
-  type DrawerSessionState { id: ID!, status: String!, cashierId: ID, cashierName: String, isMine: Boolean!, openingFloatCents: Int!, expectedCents: Int!, countedCents: Int, varianceCents: Int, openedAt: DateTime, totals: [DrawerKindTotal!]!, events: [DrawerEventRow!]! }
-  type DrawerLastClose { id: ID!, closedAt: DateTime, cashierName: String, countedCents: Int, varianceCents: Int, approvedByName: String }
-  type DrawerStateRow { drawerId: ID!, name: String!, session: DrawerSessionState, lastClosed: DrawerLastClose }
-  type DrawerState { yardId: ID!, drawers: [DrawerStateRow!]!, pendingApproval: Int! }
-
-  type PriceGridRow { materialId: ID!, materialName: String!, code: String, categoryName: String, direction: String!, defaultUnit: String!, materialIsPublic: Boolean!, unit: String!, unitPrice: String, unitPriceHigh: String, isPublic: Boolean!, effectiveFrom: DateTime, publishedByName: String, previousPrice: String, change: String, scheduledPrice: String, scheduledFrom: DateTime }
-  type PriceBoardGrid { priceListId: ID!, name: String!, kind: String!, yardId: ID, yardName: String, lastPublishedAt: DateTime, rows: [PriceGridRow!]! }
-
-  type CollectCard { invoiceId: ID!, number: Int, ticketId: ID, ticketNumber: String, sellerName: String, accountName: String, totalCents: Int!, paidCents: Int!, balanceCents: Int!, dueOn: DateTime, createdAt: DateTime! }
-
-  type SellerSearchResult { id: ID!, name: String!, phone: String, email: String, city: String, status: String!, idVerification: String!, matchedOn: [String!]!, idKind: String, idLast4: String, idExpiresOn: DateTime, plates: [String!]!, lastTicketAt: DateTime, ticketCount: Int! }
+var staffDeskTypeDefs = `
+  type SettlementPayoutCard { payoutId: ID!, settlementId: ID, settlementNumber: Int, accountId: ID, accountName: String, amountCents: Int!, createdAt: DateTime }
+  type ShipmentToLoad { shipmentId: ID!, number: Int, orderNumber: Int, buyerName: String, carrier: String!, truckPlate: String!, scheduledFor: DateTime, materials: [String!]! }
+  type DispatchDriver { id: ID!, name: String! }
+  type ReviewMovement { movementId: ID!, materialName: String!, kind: String!, weightDelta: String!, weightAfter: String!, reason: String!, occurredAt: DateTime }
+  type JobCard { jobId: ID!, number: Int, kind: String!, status: String!, scheduledDate: DateTime, sequence: Int!, yardName: String!, timezone: String, driverId: ID, driverName: String, truckId: ID, truckName: String, dropContainerNumber: String, pickContainerNumber: String, containerTypeId: ID, containerTypeName: String, customerName: String, requestNumber: Int, address: String!, contact: String!, notes: String!, startedAt: DateTime, arrivedAt: DateTime, completedAt: DateTime, failureReason: String!, driverNotes: String!, signedName: String! }
+  type NumberRow { label: String!, count: Int!, weight: String, cents: Int! }
+  type YardNumbers { from: String!, to: String!, bought: [NumberRow!]!, shipped: [NumberRow!]!, paidOut: [NumberRow!]!, collected: [NumberRow!]!, inboundTickets: Int!, inboundCents: Int!, outboundTickets: Int!, outboundCents: Int!, voidedTickets: Int!, drawersClosed: Int!, drawerVarianceCents: Int! }
 `;
-var staffBoardQueryDefs = `
-  scaleHouseBoard(yardId: ID!): ScaleHouseBoard
-  drawerState(yardId: ID!): DrawerState
-  priceBoardGrid(priceListId: ID!): PriceBoardGrid
-  searchSellers(q: String!, limit: Int): [SellerSearchResult!]!
-  collectQueue(yardId: ID!): [CollectCard!]!
+var staffDeskQueryDefs = `
+  settlementPayouts: [SettlementPayoutCard!]!
+  shipmentsToLoad(yardId: ID!): [ShipmentToLoad!]!
+  dispatchDrivers(yardId: ID!): [DispatchDriver!]!
+  dispatchJobBoard(yardId: ID!): [JobCard!]!
+  myDispatchJobs: [JobCard!]!
+  inventoryReviewQueue(yardId: ID!): [ReviewMovement!]!
+  yardNumbers(yardId: ID!, from: String!, to: String!): YardNumbers
 `;
-var staffBoardResolvers = {
+var staffDeskResolvers = {
   Query: {
-    scaleHouseBoard: async (_, { yardId }, c) => {
-      staffOnly(c, "canManageTickets", "canGradeTickets", "canPaySellers");
+    settlementPayouts: async (_, _a, c) => {
+      staffOnly2(c, "canManageFinance", "canPaySellers");
+      return settlementPayouts(db3(c));
+    },
+    shipmentsToLoad: async (_, { yardId }, c) => {
+      staffOnly2(c, "canManageTickets", "canManageSales");
       requireYard(c.session, yardId);
-      return scaleHouseBoard(db2(c), yardId);
+      return shipmentsToLoad(db3(c), yardId);
     },
-    drawerState: async (_, { yardId }, c) => {
-      staffOnly(c, "canPaySellers", "canManageCashDrawers", "canManageFinance");
+    dispatchDrivers: async (_, { yardId }, c) => {
+      staffOnly2(c, "canManageDispatch");
       requireYard(c.session, yardId);
-      return drawerState(db2(c), c.session, yardId);
+      return dispatchDrivers(db3(c), yardId);
     },
-    priceBoardGrid: async (_, { priceListId }, c) => {
-      staffOnly(c, "canManagePricing", "canManageTickets", "canManageMaterials");
-      const list12 = await db2(c).priceList.findUnique({ where: { id: priceListId } });
-      if (!list12) throw new CommandError("Price list not found.", "NOT_FOUND");
-      if (list12.yardId) requireYard(c.session, list12.yardId);
-      else if (!seesAllYards(c.session) && !hasFlag(c.session, "canManagePricing")) throw new CommandError("Your role cannot see this list.", "FORBIDDEN");
-      return priceBoardGrid(db2(c), priceListId);
-    },
-    collectQueue: async (_, { yardId }, c) => {
-      staffOnly(c, "canPaySellers", "canManageCashDrawers", "canManageFinance");
+    dispatchJobBoard: async (_, { yardId }, c) => {
+      staffOnly2(c, "canManageDispatch");
       requireYard(c.session, yardId);
-      return collectQueue(db2(c), yardId);
+      return jobCards(db3(c), { yardId });
     },
-    searchSellers: async (_, { q, limit }, c) => {
-      staffOnly(c, "canManageTickets", "canManageSellers", "canManageCompliance", "canPaySellers");
-      return searchSellers(db2(c), q, limit ?? 25);
+    myDispatchJobs: async (_, _a, c) => {
+      staffOnly2(c, "canDriveJobs");
+      return jobCards(db3(c), { driverId: c.session.itemId });
+    },
+    inventoryReviewQueue: async (_, { yardId }, c) => {
+      staffOnly2(c, "canApproveVariances", "canManageInventory");
+      requireYard(c.session, yardId);
+      return inventoryReviewQueue(db3(c), yardId);
+    },
+    yardNumbers: async (_, { yardId, from, to }, c) => {
+      staffOnly2(c, "canViewReports");
+      requireYard(c.session, yardId);
+      return yardNumbers(db3(c), yardId, from, to);
     }
   }
 };
@@ -7294,13 +7577,16 @@ init_domain();
 var import_decimal13 = require("decimal.js");
 init_command();
 init_domain();
+init_tickets();
 
 // features/keystone/commands/storefront-seller.ts
 var import_decimal12 = require("decimal.js");
 init_command();
 init_domain();
-var db3 = (c) => c.sudo().prisma;
-var DAY3 = 864e5;
+init_tickets();
+init_tickets2();
+var db4 = (c) => c.sudo().prisma;
+var DAY4 = 864e5;
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var PAYOUT_METHODS = ["cash", "check", "transfer"];
 var VEHICLE_KINDS = ["car", "pickup", "box_truck", "trailer", "roll_off", "semi", "other"];
@@ -7347,7 +7633,7 @@ async function registerCustomer(c, input) {
   if (!EMAIL.test(email)) refuse("Enter a valid email address.");
   if (password2.length < 10) refuse("Choose a password of at least 10 characters.");
   if (password2.length > 200) refuse("Choose a shorter password.");
-  const prisma = db3(c);
+  const prisma = db4(c);
   if (await prisma.user.findFirst({ where: { email } })) refuse("An account already uses this email. Sign in, or reset your password.");
   try {
     const user = await c.sudo().db.User.createOne({ data: { name, email, phone, password: password2 } });
@@ -7366,7 +7652,7 @@ async function upsertMySellerProfileTx(ctx, input) {
   let dateOfBirth = null;
   if (input.dateOfBirth) {
     dateOfBirth = dayOf(input.dateOfBirth);
-    const age = (ctx.now.getTime() - dateOfBirth.getTime()) / (365.25 * DAY3);
+    const age = (ctx.now.getTime() - dateOfBirth.getTime()) / (365.25 * DAY4);
     if (age < 0 || age > 120) refuse("Enter your real date of birth.");
   }
   const preferredPayout = input.preferredPayout || "cash";
@@ -7441,7 +7727,7 @@ async function afterIdentitySubmitted(ctx, sellerId, docId) {
 }
 async function submitMyIdentityDocument(c, input) {
   const userId = requireUser(c);
-  const seller = await requireSeller(db3(c), userId);
+  const seller = await requireSeller(db4(c), userId);
   const kind = input.kind || "drivers_license";
   if (!ID_KINDS.includes(kind)) refuse("Choose the kind of ID.");
   const number = text6(input.number, 40);
@@ -7449,7 +7735,7 @@ async function submitMyIdentityDocument(c, input) {
   if (!input.expiresOn) refuse("Enter the expiry date printed on the ID.");
   const expiresOn = dayOf(input.expiresOn);
   if (expiresOn.getTime() < todayIn(null).getTime()) refuse("This ID has expired. Yards cannot buy from an expired ID; add a current one.");
-  const recent = await db3(c).identityDocument.count({ where: { sellerId: seller.id, createdAt: { gt: new Date(Date.now() - DAY3) } } });
+  const recent = await db4(c).identityDocument.count({ where: { sellerId: seller.id, createdAt: { gt: new Date(Date.now() - DAY4) } } });
   if (recent >= 5) refuse("You have added several IDs today. Ask the yard for help.");
   const data = { seller: { connect: { id: seller.id } }, kind, number, issuer: text6(input.issuer, 80), expiresOn, isCurrent: true };
   if (input.frontImage?.upload) data.frontImage = { upload: input.frontImage.upload };
@@ -7523,8 +7809,8 @@ async function createMyVisitTx(ctx, input) {
   const planned = dayOf(input.plannedDate);
   const today = todayIn(yard.timezone, ctx.now);
   if (planned.getTime() < today.getTime()) refuse("Choose today or a later day.");
-  if (planned.getTime() > today.getTime() + 30 * DAY3) refuse("Choose a day within the next 30 days.");
-  const closure = await tx.yardClosure.findFirst({ where: { yardId: yard.id, isPartial: false, date: { gte: planned, lt: new Date(planned.getTime() + DAY3) } } });
+  if (planned.getTime() > today.getTime() + 30 * DAY4) refuse("Choose a day within the next 30 days.");
+  const closure = await tx.yardClosure.findFirst({ where: { yardId: yard.id, isPartial: false, date: { gte: planned, lt: new Date(planned.getTime() + DAY4) } } });
   if (closure) refuse(`The yard is closed that day${closure.reason ? ` (${closure.reason})` : ""}. Choose another day.`);
   const { profile } = await yardRules(tx, yard.id);
   if (profile.requireGovernmentId) {
@@ -7669,7 +7955,7 @@ async function myTickets(prisma, userId, args, now = /* @__PURE__ */ new Date())
   if (args.from || args.to) {
     where.createdAt = {};
     if (args.from) where.createdAt.gte = dayOf(args.from);
-    if (args.to) where.createdAt.lt = new Date(dayOf(args.to).getTime() + DAY3);
+    if (args.to) where.createdAt.lt = new Date(dayOf(args.to).getTime() + DAY4);
   }
   const take = Math.min(100, Math.max(1, Math.trunc(Number(args.take ?? 20))));
   const skip = Math.max(0, Math.trunc(Number(args.skip ?? 0)));
@@ -7930,46 +8216,46 @@ var sellerMutationDefs = `
 var signedIn = (c) => requireUser(c);
 var sellerResolvers = {
   Query: {
-    mySellerOverview: (_, _a, c) => mySellerOverview(db3(c), signedIn(c)),
-    myIdentityStatus: (_, _a, c) => myIdentityStatus(db3(c), signedIn(c)),
+    mySellerOverview: (_, _a, c) => mySellerOverview(db4(c), signedIn(c)),
+    myIdentityStatus: (_, _a, c) => myIdentityStatus(db4(c), signedIn(c)),
     myVehicles: async (_, _a, c) => {
-      const seller = await sellerForUser(db3(c), signedIn(c));
+      const seller = await sellerForUser(db4(c), signedIn(c));
       if (!seller) return [];
-      const rows = await db3(c).vehicle.findMany({ where: { sellerId: seller.id, isRemoved: false }, orderBy: [{ createdAt: "asc" }] });
+      const rows = await db4(c).vehicle.findMany({ where: { sellerId: seller.id, isRemoved: false }, orderBy: [{ createdAt: "asc" }] });
       return rows.map(shapeVehicle);
     },
-    myVisits: (_, _a, c) => myVisits(db3(c), signedIn(c)),
-    myVisit: (_, a, c) => myVisit(db3(c), signedIn(c), a.id),
-    myTickets: (_, a, c) => myTickets(db3(c), signedIn(c), a),
-    myTicket: (_, a, c) => myTicket(db3(c), signedIn(c), a.id),
-    myPayouts: (_, _a, c) => myPayouts(db3(c), signedIn(c)),
-    myDonations: (_, a, c) => myDonations(db3(c), signedIn(c), a.year ?? null),
-    mySellerYearSummary: (_, a, c) => mySellerYearSummary(db3(c), signedIn(c), a.year),
-    myApplications: (_, _a, c) => myApplications(db3(c), signedIn(c)),
-    myServiceRequests: (_, _a, c) => myServiceRequests(db3(c), signedIn(c)),
-    myServiceRequest: (_, a, c) => myServiceRequest(db3(c), signedIn(c), a.id),
-    myAccounts: (_, _a, c) => myAccounts(db3(c), signedIn(c))
+    myVisits: (_, _a, c) => myVisits(db4(c), signedIn(c)),
+    myVisit: (_, a, c) => myVisit(db4(c), signedIn(c), a.id),
+    myTickets: (_, a, c) => myTickets(db4(c), signedIn(c), a),
+    myTicket: (_, a, c) => myTicket(db4(c), signedIn(c), a.id),
+    myPayouts: (_, _a, c) => myPayouts(db4(c), signedIn(c)),
+    myDonations: (_, a, c) => myDonations(db4(c), signedIn(c), a.year ?? null),
+    mySellerYearSummary: (_, a, c) => mySellerYearSummary(db4(c), signedIn(c), a.year),
+    myApplications: (_, _a, c) => myApplications(db4(c), signedIn(c)),
+    myServiceRequests: (_, _a, c) => myServiceRequests(db4(c), signedIn(c)),
+    myServiceRequest: (_, a, c) => myServiceRequest(db4(c), signedIn(c), a.id),
+    myAccounts: (_, _a, c) => myAccounts(db4(c), signedIn(c))
   },
   Mutation: {
     registerCustomer: (_, a, c) => registerCustomer(c, a),
-    upsertMySellerProfile: (_, a, c) => runCommand(c, { name: "upsertMySellerProfile", input: a.data, requireSignIn: true }, (ctx) => upsertMySellerProfileTx(ctx, a.data)).then((s) => db3(c).seller.findUnique({ where: { id: s.id } })).then(shapeSeller),
+    upsertMySellerProfile: (_, a, c) => runCommand(c, { name: "upsertMySellerProfile", input: a.data, requireSignIn: true }, (ctx) => upsertMySellerProfileTx(ctx, a.data)).then((s) => db4(c).seller.findUnique({ where: { id: s.id } })).then(shapeSeller),
     submitMyIdentityDocument: (_, a, c) => submitMyIdentityDocument(c, a.data),
     upsertMyVehicle: (_, a, c) => runCommand(c, { name: "upsertMyVehicle", input: a, requireSignIn: true }, (ctx) => upsertMyVehicleTx(ctx, a.id, a.data)).then(shapeVehicle),
     removeMyVehicle: (_, a, c) => runCommand(c, { name: "removeMyVehicle", input: a, requireSignIn: true }, (ctx) => removeMyVehicleTx(ctx, a.id)).then(shapeVehicle),
     createMyVisit: async (_, a, c) => {
       const v = await runCommand(c, { name: "createMyVisit", input: a.data, idempotencyKey: cleanKey(a.idempotencyKey), requireSignIn: true, aggregateType: "Visit" }, (ctx) => createMyVisitTx(ctx, a.data));
-      return myVisit(db3(c), signedIn(c), v.id);
+      return myVisit(db4(c), signedIn(c), v.id);
     },
     cancelMyVisit: async (_, a, c) => {
       await runCommand(c, { name: "cancelMyVisit", input: a, requireSignIn: true }, (ctx) => cancelMyVisitTx(ctx, a.id));
-      return myVisit(db3(c), signedIn(c), a.id);
+      return myVisit(db4(c), signedIn(c), a.id);
     }
   }
 };
 
 // features/keystone/commands/storefront-account.ts
-var db4 = (c) => c.sudo().prisma;
-var DAY4 = 864e5;
+var db5 = (c) => c.sudo().prisma;
+var DAY5 = 864e5;
 var notFound2 = (what) => {
   throw new CommandError(`${what} not found.`, "NOT_FOUND");
 };
@@ -7991,9 +8277,9 @@ var dayOf2 = (v) => {
 };
 function containerRental(c, now) {
   if (!c.placedOn || c.status !== "at_customer") return { daysOnSite: null, rentalAccruingCents: null };
-  const days = Math.max(0, Math.floor((now.getTime() - new Date(c.placedOn).getTime()) / DAY4));
-  const from = c.rentalChargedThrough ? new Date(c.rentalChargedThrough) : new Date(new Date(c.placedOn).getTime() + (c.type?.freeRentalDays || 0) * DAY4);
-  const billable = Math.max(0, Math.floor((now.getTime() - from.getTime()) / DAY4));
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(c.placedOn).getTime()) / DAY5));
+  const from = c.rentalChargedThrough ? new Date(c.rentalChargedThrough) : new Date(new Date(c.placedOn).getTime() + (c.type?.freeRentalDays || 0) * DAY5);
+  const billable = Math.max(0, Math.floor((now.getTime() - from.getTime()) / DAY5));
   return { daysOnSite: days, rentalAccruingCents: billable * (c.type?.rentalFeePerDayCents || 0) };
 }
 async function accountOverview(prisma, session, slug, now = /* @__PURE__ */ new Date()) {
@@ -8062,7 +8348,7 @@ async function accountTickets(prisma, session, a) {
   if (a.from || a.to) {
     where.createdAt = {};
     if (a.from) where.createdAt.gte = dayOf2(a.from);
-    if (a.to) where.createdAt.lt = new Date(dayOf2(a.to).getTime() + DAY4);
+    if (a.to) where.createdAt.lt = new Date(dayOf2(a.to).getTime() + DAY5);
   }
   const take = Math.min(100, Math.max(1, Math.trunc(Number(a.take ?? 25))));
   const skip = Math.max(0, Math.trunc(Number(a.skip ?? 0)));
@@ -8205,7 +8491,7 @@ async function accountDiversionReport(prisma, session, slug, year) {
 }
 var DOC_KINDS = ["w9", "licence", "insurance", "contract", "certificate", "other"];
 async function accountDocuments(c, session, slug, kind) {
-  const prisma = db4(c);
+  const prisma = db5(c);
   const { account } = await requireContact(prisma, session, slug);
   const where = { accountId: account.id, visibleToAccount: true };
   if (kind) {
@@ -8342,22 +8628,22 @@ var portalMutationDefs = `
 `;
 var portalResolvers = {
   Query: {
-    accountOverview: (_, a, c) => accountOverview(db4(c), c.session, a.accountSlug),
-    accountPrices: (_, a, c) => accountPrices(db4(c), c.session, a.accountSlug),
-    accountTickets: (_, a, c) => accountTickets(db4(c), c.session, a),
-    accountTicket: (_, a, c) => accountTicket(db4(c), c.session, a.accountSlug, a.id),
-    accountSites: (_, a, c) => accountSites(db4(c), c.session, a.accountSlug),
-    accountContainers: (_, a, c) => accountContainers(db4(c), c.session, a.accountSlug),
-    accountServiceRequests: (_, a, c) => accountServiceRequests(db4(c), c.session, a.accountSlug),
-    accountServiceRequest: (_, a, c) => accountServiceRequest(db4(c), c.session, a.accountSlug, a.id),
-    accountSettlements: (_, a, c) => accountSettlements(db4(c), c.session, a.accountSlug),
-    accountCharges: (_, a, c) => accountCharges(db4(c), c.session, a.accountSlug, Boolean(a.unsettledOnly)),
-    accountInvoices: (_, a, c) => accountInvoices(db4(c), c.session, a.accountSlug),
-    accountInvoice: (_, a, c) => accountInvoice(db4(c), c.session, a.accountSlug, a.id),
-    accountDiversionReport: (_, a, c) => accountDiversionReport(db4(c), c.session, a.accountSlug, a.year),
+    accountOverview: (_, a, c) => accountOverview(db5(c), c.session, a.accountSlug),
+    accountPrices: (_, a, c) => accountPrices(db5(c), c.session, a.accountSlug),
+    accountTickets: (_, a, c) => accountTickets(db5(c), c.session, a),
+    accountTicket: (_, a, c) => accountTicket(db5(c), c.session, a.accountSlug, a.id),
+    accountSites: (_, a, c) => accountSites(db5(c), c.session, a.accountSlug),
+    accountContainers: (_, a, c) => accountContainers(db5(c), c.session, a.accountSlug),
+    accountServiceRequests: (_, a, c) => accountServiceRequests(db5(c), c.session, a.accountSlug),
+    accountServiceRequest: (_, a, c) => accountServiceRequest(db5(c), c.session, a.accountSlug, a.id),
+    accountSettlements: (_, a, c) => accountSettlements(db5(c), c.session, a.accountSlug),
+    accountCharges: (_, a, c) => accountCharges(db5(c), c.session, a.accountSlug, Boolean(a.unsettledOnly)),
+    accountInvoices: (_, a, c) => accountInvoices(db5(c), c.session, a.accountSlug),
+    accountInvoice: (_, a, c) => accountInvoice(db5(c), c.session, a.accountSlug, a.id),
+    accountDiversionReport: (_, a, c) => accountDiversionReport(db5(c), c.session, a.accountSlug, a.year),
     accountDocuments: (_, a, c) => accountDocuments(c, c.session, a.accountSlug, a.kind),
-    accountTeam: (_, a, c) => accountTeam(db4(c), c.session, a.accountSlug),
-    accountVehicles: (_, a, c) => accountVehicles(db4(c), c.session, a.accountSlug)
+    accountTeam: (_, a, c) => accountTeam(db5(c), c.session, a.accountSlug),
+    accountVehicles: (_, a, c) => accountVehicles(db5(c), c.session, a.accountSlug)
   },
   Mutation: {
     requestTicketCertificate: (_, a, c) => runCommand(c, { name: "requestTicketCertificate", input: a, requireSignIn: true }, (ctx) => requestTicketCertificateTx(ctx, a))
@@ -8366,7 +8652,7 @@ var portalResolvers = {
 
 // features/keystone/commands/storefront-buyer.ts
 init_ticketMath();
-var db5 = (c) => c.sudo().prisma;
+var db6 = (c) => c.sudo().prisma;
 var notFound3 = (what) => {
   throw new CommandError(`${what} not found.`, "NOT_FOUND");
 };
@@ -8621,13 +8907,13 @@ var buyerQueryDefs = `
 `;
 var buyerResolvers = {
   Query: {
-    accountOffers: (_, a, c) => accountOffers(db5(c), c.session, a.accountSlug),
-    accountSalesOrders: (_, a, c) => accountSalesOrders(db5(c), c.session, a.accountSlug),
-    accountSalesOrder: (_, a, c) => accountSalesOrder(db5(c), c.session, a.accountSlug, a.id),
-    accountClaims: (_, a, c) => accountClaims(db5(c), c.session, a.accountSlug),
-    accountPurchaseReport: (_, a, c) => accountPurchaseReport(db5(c), c.session, a.accountSlug, a.year),
-    accountNonprofit: (_, a, c) => accountNonprofit(db5(c), c.session, a.accountSlug),
-    accountDonations: (_, a, c) => accountDonations(db5(c), c.session, a.accountSlug, a)
+    accountOffers: (_, a, c) => accountOffers(db6(c), c.session, a.accountSlug),
+    accountSalesOrders: (_, a, c) => accountSalesOrders(db6(c), c.session, a.accountSlug),
+    accountSalesOrder: (_, a, c) => accountSalesOrder(db6(c), c.session, a.accountSlug, a.id),
+    accountClaims: (_, a, c) => accountClaims(db6(c), c.session, a.accountSlug),
+    accountPurchaseReport: (_, a, c) => accountPurchaseReport(db6(c), c.session, a.accountSlug, a.year),
+    accountNonprofit: (_, a, c) => accountNonprofit(db6(c), c.session, a.accountSlug),
+    accountDonations: (_, a, c) => accountDonations(db6(c), c.session, a.accountSlug, a)
   }
 };
 
@@ -8645,6 +8931,7 @@ var commandModules = [
   { typeDefs: pricingTypeDefs, mutationDefs: pricingMutationDefs, resolvers: pricingResolvers },
   { typeDefs: onboardingTypeDefs, mutationDefs: onboardingMutationDefs, resolvers: onboardingResolvers },
   { typeDefs: staffBoardTypeDefs, queryDefs: staffBoardQueryDefs, resolvers: staffBoardResolvers },
+  { typeDefs: staffDeskTypeDefs, queryDefs: staffDeskQueryDefs, resolvers: staffDeskResolvers },
   { typeDefs: buyerTypeDefs, queryDefs: buyerQueryDefs, resolvers: buyerResolvers },
   { typeDefs: portalTypeDefs, queryDefs: portalQueryDefs, mutationDefs: portalMutationDefs, resolvers: portalResolvers },
   { typeDefs: sellerTypeDefs, queryDefs: sellerQueryDefs, mutationDefs: sellerMutationDefs, resolvers: sellerResolvers }

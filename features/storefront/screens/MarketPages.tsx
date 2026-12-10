@@ -74,7 +74,7 @@ export async function ListingPage({ id, sent }: { id: string; sent?: string | nu
         <div className="sf-stack">
           {sent ? <p className="sf-note sf-note-ok" role="status" style={{ margin: 0 }}>{sent === 'bought' ? 'Bought. The sales team will confirm pickup and send the invoice.' : 'Offer sent. The sales team will reply by email.'}</p> : null}
           <section className="sf-card"><ListingFacts l={l} unitLabel={biz.weightUnit} cur={biz.currencyCode} /></section>
-          {l.terms ? <section className="sf-card"><h2 className="sf-h3" style={{ marginTop: 0 }}>Terms</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{l.terms}</p></section> : null}
+          {l.terms ? <section className="sf-card"><h2 className="sf-h3" style={{ marginTop: 0 }}>Terms</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{l.terms === 'fob_yard' ? 'FOB yard: the buyer collects from our yard.' : l.terms === 'delivered' ? 'Delivered: the price includes delivery to the buyer.' : l.terms}</p></section> : null}
           {l.units.length ? (
             <section className="sf-card sf-table-scroll" style={{ padding: 0 }}>
               <table className="sf-table">

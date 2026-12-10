@@ -1,4 +1,4 @@
-import { Banknote, Boxes, Building2, Scale, Tags, UserRound } from 'lucide-react'
+import { Banknote, BarChart3, Boxes, Building2, Landmark, Scale, ShieldCheck, Tags, Truck, UserRound, Warehouse, Handshake, Route, Wrench } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 /**
@@ -55,6 +55,62 @@ export const platformNavItems: PlatformNavItem[] = [
     description: 'Applications, commercial accounts, contacts, sites, terms, charges, settlements and invoices.',
     icon: Building2,
     flags: ['canManageAccounts', 'canManageFinance', 'canManageSales'],
+  },
+  {
+    title: 'Inventory',
+    href: '/platform/inventory',
+    description: 'Stock by material with average cost, tags, regrades, processing, transfers and corrections.',
+    icon: Warehouse,
+    flags: ['canManageInventory', 'canGradeTickets', 'canManageSales', 'canViewReports'],
+  },
+  {
+    title: 'Sales',
+    href: '/platform/sales',
+    description: 'Listings, buyer offers, sales orders, shipments and claims.',
+    icon: Handshake,
+    flags: ['canManageSales'],
+  },
+  {
+    title: 'Dispatch',
+    href: '/platform/dispatch',
+    description: 'Pickup and container requests, the day board, containers and trucks.',
+    icon: Truck,
+    flags: ['canManageDispatch'],
+  },
+  {
+    title: 'My jobs',
+    href: '/platform/driver',
+    description: 'A driver’s jobs for the day: start, arrive, complete or fail.',
+    icon: Route,
+    flags: ['canDriveJobs'],
+  },
+  {
+    title: 'Compliance',
+    href: '/platform/compliance',
+    description: 'Holds, the do-not-buy list, daily police reports, ticket lookup and the audit log.',
+    icon: ShieldCheck,
+    flags: ['canManageCompliance'],
+  },
+  {
+    title: 'Finance',
+    href: '/platform/finance',
+    description: 'Approve and pay settlements, invoices, payments received and refunds.',
+    icon: Landmark,
+    flags: ['canManageFinance'],
+  },
+  {
+    title: 'Numbers',
+    href: '/platform/numbers',
+    description: 'Bought, paid out, shipped and collected for any range of days.',
+    icon: BarChart3,
+    flags: ['canViewReports'],
+  },
+  {
+    title: 'Set up',
+    href: '/platform/setup',
+    description: 'Set up the business, its yards, materials, prices, rules and roles.',
+    icon: Wrench,
+    flags: ['canManageOnboarding'],
   },
 ]
 

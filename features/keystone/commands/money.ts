@@ -3,6 +3,7 @@ import { hasFlag } from '../access'
 import { CommandError, cleanKey, compareAndSet, lockRow, refuse, requireYard, runCommand, type CommandCtx, type Tx } from '../lib/command'
 import { businessSettings, hasPoliceHold, maybeSettleTicket, refreshDuePayouts, yardRules } from '../lib/domain'
 import { afterSaleInvoicePaid } from '../lib/sales'
+import { startOfLocalDay } from './staff-boards'
 import { roundCashUpToNickel } from '../../recycling/ticketMath'
 import { getPaymentProviderRegistration, paymentAdapter } from '../../integrations/payment'
 import { paymentWebhookPayloadHash } from '../lib/paymentWebhookSecurity'
@@ -125,6 +126,8 @@ export async function payPayoutTx(ctx: CommandCtx, input: PayPayoutInput) {
   const ticket = payout.ticket ? await tx.scaleTicket.findUnique({ where: { id: payout.ticket } }) : null
   const yardId = ticket?.yardId || null
   if (yardId) requireYard(ctx.session, yardId)
+  // Finance pays account settlements by check or transfer; paying a seller at the window is the cashier's job.
+  if (!hasFlag(ctx.session, 'canPaySellers') && !payout.settlement) throw new CommandError('You do not have permission to do this.', 'FORBIDDEN')
   if (payout.status === 'paid') refuse('This payout is already paid.')
   if (payout.status === 'held') {
     if (await hasPoliceHold(tx, payout.ticket)) refuse('A police hold is on this ticket. The payout cannot be paid.')
@@ -513,10 +516,17 @@ export async function buildSettlementTx(ctx: CommandCtx, input: { accountId: str
   if (!account) refuse('Account not found.')
   const start = new Date(input.periodStart)
   const end = new Date(input.periodEnd)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) refuse('The period is not valid.')
+  // Plain days (2026-12-01 to 2026-12-10) mean whole business days, the last one included.
+  const dayOnly = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(v))
+  const days = dayOnly(input.periodStart) && dayOnly(input.periodEnd)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || (days ? end < start : end <= start)) refuse('The period is not valid.')
+  const zone = (await businessSettings(tx))?.timezone || 'America/New_York'
+  const localDay = (d: Date) => startOfLocalDay(new Date(d.getTime() + 12 * 3_600_000), zone)
+  const from = days ? localDay(start) : start
+  const until = days ? new Date(localDay(end).getTime() + 26 * 3_600_000) : end
   await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', 'recycling-settlement', account.id)
-  const tickets = await tx.scaleTicket.findMany({ where: { accountId: account.id, paymentMode: 'on_account', status: 'completed', settlementId: null, completedAt: { gte: start, lt: end } } })
-  const charges = await tx.accountCharge.findMany({ where: { accountId: account.id, status: 'open', settlementId: null, OR: [{ serviceDate: null }, { serviceDate: { lt: end } }] } })
+  const tickets = await tx.scaleTicket.findMany({ where: { accountId: account.id, paymentMode: 'on_account', status: 'completed', settlementId: null, completedAt: { gte: from, lt: days ? startOfLocalDay(until, zone) : until } } })
+  const charges = await tx.accountCharge.findMany({ where: { accountId: account.id, status: 'open', settlementId: null, OR: [{ serviceDate: null }, { serviceDate: { lt: days ? startOfLocalDay(until, zone) : until } }] } })
   const donations = account.isNonprofit ? await tx.donation.findMany({ where: { accountId: account.id, status: 'credited', settlementId: null, kind: 'payout_donation' } }) : []
   if (!tickets.length && !charges.length && !donations.length) refuse('Nothing is due for this account in that period.')
   const ticketTotal = tickets.reduce((s: number, t: any) => s + t.totalCents, 0)
@@ -639,7 +649,7 @@ export const moneyResolvers = {
     countDrawer: (_: unknown, a: any, c: any) => runCommand(c, { name: 'countDrawer', input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ['canPaySellers', 'canManageCashDrawers'] }, (ctx) => countDrawerTx(ctx, a)).then((r: any) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
     recountDrawer: (_: unknown, a: any, c: any) => runCommand(c, { name: 'recountDrawer', input: a, permission: ['canPaySellers', 'canManageCashDrawers'] }, (ctx) => recountDrawerTx(ctx, a)).then((r: any) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
     approveDrawerClose: (_: unknown, a: any, c: any) => runCommand(c, { name: 'approveDrawerClose', input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ['canApproveVariances'] }, (ctx) => approveDrawerCloseTx(ctx, a)).then((r: any) => c.db.CashDrawerSession.findOne({ where: { id: r.id } })),
-    payPayout: (_: unknown, a: any, c: any) => runCommand(c, { name: 'payPayout', input: { ...a, idempotencyKey: undefined }, idempotencyKey: cleanKey(a.idempotencyKey), permission: 'canPaySellers', aggregateType: 'Payout' }, (ctx) => payPayoutTx(ctx, a)).then((r: any) => c.db.Payout.findOne({ where: { id: r.id } })),
+    payPayout: (_: unknown, a: any, c: any) => runCommand(c, { name: 'payPayout', input: { ...a, idempotencyKey: undefined }, idempotencyKey: cleanKey(a.idempotencyKey), permission: ['canPaySellers', 'canManageFinance'], aggregateType: 'Payout' }, (ctx) => payPayoutTx(ctx, a)).then((r: any) => c.db.Payout.findOne({ where: { id: r.id } })),
     returnPayout: (_: unknown, a: any, c: any) => runCommand(c, { name: 'returnPayout', input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: 'canManageFinance' }, (ctx) => returnPayoutTx(ctx, a)).then((r: any) => c.db.Payout.findOne({ where: { id: r.id } })),
     cancelPayout: (_: unknown, a: any, c: any) => runCommand(c, { name: 'cancelPayout', input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: 'canApproveVariances' }, (ctx) => cancelPayoutTx(ctx, a)).then((r: any) => c.db.Payout.findOne({ where: { id: r.id } })),
     recordInvoicePayment: (_: unknown, a: any, c: any) => runCommand(c, { name: 'recordInvoicePayment', input: a, idempotencyKey: cleanKey(a.idempotencyKey), permission: ['canManageFinance', 'canPaySellers'] }, (ctx) => recordInvoicePaymentTx(ctx, a, String(cleanKey(a.idempotencyKey)))).then((r: any) => c.db.Payment.findOne({ where: { id: r.id } })),

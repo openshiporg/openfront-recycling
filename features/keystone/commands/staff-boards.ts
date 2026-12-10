@@ -20,7 +20,7 @@ const staffOnly = (c: any, ...flags: string[]) => {
 const sellerName = (s: any) => (s ? `${s.firstName} ${s.lastName}`.trim() : null)
 
 /** Start of "today" in the yard's time zone, as a UTC instant. */
-function startOfLocalDay(now: Date, timeZone: string) {
+export function startOfLocalDay(now: Date, timeZone: string) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]))
   const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second))
   const offset = asUtc - now.getTime()

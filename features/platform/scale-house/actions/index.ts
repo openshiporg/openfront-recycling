@@ -129,9 +129,17 @@ export async function createSellerAction(input: { firstName: string; lastName: s
   return { ok: true, data: { id: r.data.createSeller.id, name: `${r.data.createSeller.firstName} ${r.data.createSeller.lastName}` } };
 }
 
-export async function openTicketAction(input: { yardId: string; direction?: string; sellerId?: string; accountId?: string; vehiclePlate?: string; vehiclePlateRegion?: string; visitCode?: string; paymentMode?: string; notes?: string; overrideReason?: string; idempotencyKey: string }): Promise<ActionResult<{ id: string }>> {
+export type ShipmentChoice = { shipmentId: string; number: number | null; orderNumber: number | null; buyerName: string | null; carrier: string; truckPlate: string; scheduledFor: string | null; materials: string[] };
+
+/** Scheduled shipments waiting for a truck at this yard; an outbound ticket is always opened for one of them. */
+export async function shipmentsToLoadAction(yardId: string) {
+  const r = await platformRequest<{ shipmentsToLoad: ShipmentChoice[] }>(`query ShipmentsToLoad($yardId: ID!) { shipmentsToLoad(yardId: $yardId) { shipmentId number orderNumber buyerName carrier truckPlate scheduledFor materials } }`, { yardId });
+  return r.ok ? { ok: true as const, shipments: r.data.shipmentsToLoad } : { ok: false as const, error: r.error };
+}
+
+export async function openTicketAction(input: { yardId: string; direction?: string; sellerId?: string; accountId?: string; vehiclePlate?: string; vehiclePlateRegion?: string; visitCode?: string; shipmentId?: string; paymentMode?: string; notes?: string; overrideReason?: string; idempotencyKey: string }): Promise<ActionResult<{ id: string }>> {
   const data: Record<string, unknown> = { yardId: input.yardId };
-  for (const k of ['direction', 'sellerId', 'accountId', 'vehiclePlate', 'vehiclePlateRegion', 'visitCode', 'paymentMode', 'notes', 'overrideReason'] as const) {
+  for (const k of ['direction', 'sellerId', 'accountId', 'vehiclePlate', 'vehiclePlateRegion', 'visitCode', 'shipmentId', 'paymentMode', 'notes', 'overrideReason'] as const) {
     const v = str(input[k]);
     if (v) data[k] = k === 'vehiclePlate' || k === 'vehiclePlateRegion' ? v.toUpperCase() : v;
   }

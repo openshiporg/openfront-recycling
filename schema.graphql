@@ -8740,6 +8740,13 @@ type Query {
   priceBoardGrid(priceListId: ID!): PriceBoardGrid
   searchSellers(q: String!, limit: Int): [SellerSearchResult!]!
   collectQueue(yardId: ID!): [CollectCard!]!
+  settlementPayouts: [SettlementPayoutCard!]!
+  shipmentsToLoad(yardId: ID!): [ShipmentToLoad!]!
+  dispatchDrivers(yardId: ID!): [DispatchDriver!]!
+  dispatchJobBoard(yardId: ID!): [JobCard!]!
+  myDispatchJobs: [JobCard!]!
+  inventoryReviewQueue(yardId: ID!): [ReviewMovement!]!
+  yardNumbers(yardId: ID!, from: String!, to: String!): YardNumbers
   accountOffers(accountSlug: String!): [AccountOfferView!]!
   accountSalesOrders(accountSlug: String!): [BuyerOrder!]!
   accountSalesOrder(accountSlug: String!, id: ID!): BuyerOrder
@@ -9615,6 +9622,95 @@ type SellerSearchResult {
   plates: [String!]!
   lastTicketAt: DateTime
   ticketCount: Int!
+}
+
+type SettlementPayoutCard {
+  payoutId: ID!
+  settlementId: ID
+  settlementNumber: Int
+  accountId: ID
+  accountName: String
+  amountCents: Int!
+  createdAt: DateTime
+}
+
+type ShipmentToLoad {
+  shipmentId: ID!
+  number: Int
+  orderNumber: Int
+  buyerName: String
+  carrier: String!
+  truckPlate: String!
+  scheduledFor: DateTime
+  materials: [String!]!
+}
+
+type DispatchDriver {
+  id: ID!
+  name: String!
+}
+
+type ReviewMovement {
+  movementId: ID!
+  materialName: String!
+  kind: String!
+  weightDelta: String!
+  weightAfter: String!
+  reason: String!
+  occurredAt: DateTime
+}
+
+type JobCard {
+  jobId: ID!
+  number: Int
+  kind: String!
+  status: String!
+  scheduledDate: DateTime
+  sequence: Int!
+  yardName: String!
+  timezone: String
+  driverId: ID
+  driverName: String
+  truckId: ID
+  truckName: String
+  dropContainerNumber: String
+  pickContainerNumber: String
+  containerTypeId: ID
+  containerTypeName: String
+  customerName: String
+  requestNumber: Int
+  address: String!
+  contact: String!
+  notes: String!
+  startedAt: DateTime
+  arrivedAt: DateTime
+  completedAt: DateTime
+  failureReason: String!
+  driverNotes: String!
+  signedName: String!
+}
+
+type NumberRow {
+  label: String!
+  count: Int!
+  weight: String
+  cents: Int!
+}
+
+type YardNumbers {
+  from: String!
+  to: String!
+  bought: [NumberRow!]!
+  shipped: [NumberRow!]!
+  paidOut: [NumberRow!]!
+  collected: [NumberRow!]!
+  inboundTickets: Int!
+  inboundCents: Int!
+  outboundTickets: Int!
+  outboundCents: Int!
+  voidedTickets: Int!
+  drawersClosed: Int!
+  drawerVarianceCents: Int!
 }
 
 type AccountOfferView {
