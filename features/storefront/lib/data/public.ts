@@ -143,7 +143,7 @@ const YARD_FIELDS = `id name slug addressLine1 addressLine2 city region postalCo
 
 export const getBusiness = cache(async (): Promise<GqlResult<Business | null>> => {
   const r = await gql<{ publicBusiness: Business | null }>(`query { publicBusiness { name legalName logoUrl weightUnit currencyCode timezone isNonprofit ein supportEmail supportPhone about } }`);
-  return r.ok ? { ok: true, data: r.data.publicBusiness } : r;
+  return r.ok ? { ok: true, data: r.data?.publicBusiness ?? null } : r;
 });
 
 export const getYards = cache(async (): Promise<GqlResult<Yard[]>> => {
