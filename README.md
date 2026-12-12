@@ -4,6 +4,16 @@ Software for scrap metal yards and recycling centres. At the scale house it weig
 
 Built on Next.js and Keystone 6 with PostgreSQL. The customer storefront, the staff dashboard and the GraphQL API all run in one Next.js app.
 
+## Demo
+
+| | |
+|---|---|
+| **Product** | [Openfront Recycling](https://openship.org/products/openfront-recycling) |
+| **Storefront** | [recycling.openship.org](https://recycling.openship.org) |
+| **Dashboard** | [recycling.openship.org/dashboard](https://recycling.openship.org/dashboard) |
+| **User** | `recycling@openship.org` |
+| **Password** | `0KHUu4MGUdWKW-ehx3o1e44qqnaKbMXtebU` |
+
 ## What it does
 
 - **Scale house.** A seller is found or created, then their vehicle. The load is weighed (a truck scale reading in sequence, or a floor scale), graded, priced from the yard's board and photographed. The checklist shows exactly what is missing before the ticket can be completed: ID, photos, signature, thumbprint, proof of ownership, do-not-buy matches. Ohio and Florida rule templates set holds, no-cash rules and nickel rounding.
