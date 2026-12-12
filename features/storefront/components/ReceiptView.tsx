@@ -36,7 +36,7 @@ export function ReceiptView({ r, photos }: { r: Receipt; photos?: Array<{ kind: 
                 <div className="sf-line" key={l.id || i}>
                   <div className="sf-between">
                     <strong>{l.materialName}{l.direction === 'charge_customer' ? <span className="sf-badge sf-badge-alert" style={{ marginLeft: 8 }}>Fee</span> : null}</strong>
-                    <strong className={`sf-num ${l.direction === 'charge_customer' ? 'sf-price-fee' : ''}`}>{l.direction === 'charge_customer' ? '−' : ''}{money(l.amountCents, cur)}</strong>
+                    <strong className={`sf-num ${l.direction === 'charge_customer' ? 'sf-price-fee' : ''}`}>{l.direction === 'charge_customer' ? '−' : ''}{money(l.direction === 'charge_customer' ? Math.abs(l.amountCents) : l.amountCents, cur)}</strong>
                   </div>
                   <dl>
                     {each ? (<><dt>Quantity</dt><dd>{l.quantity ?? '—'}</dd></>) : (
@@ -59,7 +59,7 @@ export function ReceiptView({ r, photos }: { r: Receipt; photos?: Array<{ kind: 
           <dt>Materials</dt><dd style={{ margin: 0, textAlign: 'right' }}>{money(r.materialTotalCents, cur)}</dd>
           {r.fees.map((f, i) => (<Fragment key={i}><dt>{f.label}</dt><dd style={{ margin: 0, textAlign: 'right' }}>{money(f.amountCents, cur)}</dd></Fragment>))}
           {r.taxCents ? (<><dt>Tax on fees</dt><dd style={{ margin: 0, textAlign: 'right' }}>−{money(r.taxCents, cur)}</dd></>) : null}
-          <dt style={{ fontWeight: 800, fontSize: 20 }}>{r.totalCents < 0 ? 'You owe' : 'Total to you'}</dt>
+          <dt style={{ fontWeight: 800, fontSize: 20 }}>{r.totalCents < 0 ? (r.status === 'settled' ? 'You paid' : 'You owe') : 'Total to you'}</dt>
           <dd style={{ margin: 0, textAlign: 'right', fontWeight: 800, fontSize: 20, color: 'var(--sf-rust)' }}>{money(Math.abs(r.totalCents), cur)}</dd>
         </dl>
       </section>
@@ -80,7 +80,7 @@ export function ReceiptView({ r, photos }: { r: Receipt; photos?: Array<{ kind: 
 
       <section className="sf-card sf-card-flat" aria-labelledby="pay-h">
         <h2 id="pay-h" className="sf-h3" style={{ marginBottom: 8 }}>Payment</h2>
-        {r.payouts.length === 0 ? <p className="sf-muted" style={{ margin: 0 }}>{r.status === 'open' ? 'Payment is set once the ticket is complete.' : r.totalCents < 0 ? 'This ticket is a charge, not a payout.' : 'No payment recorded yet.'}</p> : (
+        {r.payouts.length === 0 ? <p className="sf-muted" style={{ margin: 0 }}>{r.status === 'open' ? 'Payment is set once the ticket is complete.' : r.totalCents < 0 ? (r.status === 'settled' ? 'This charge has been paid by card.' : 'This ticket is a charge, not a payout.') : 'No payment recorded yet.'}</p> : (
           <div className="sf-table-scroll">
             <table className="sf-table">
               <thead><tr><th scope="col">Amount</th><th scope="col">How</th><th scope="col">Status</th><th scope="col">When</th></tr></thead>
