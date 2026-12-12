@@ -12,7 +12,7 @@ export type PlatformResult<T> = { ok: true; data: T } | { ok: false; error: stri
 
 export const GENERIC_ERROR = 'This couldn’t be done. Check the fields and try again.';
 
-const STAFF_CODES = new Set(['COMMAND_REFUSED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'BAD_USER_INPUT']);
+const STAFF_CODES = new Set(['COMMAND_REFUSED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'BAD_USER_INPUT', 'SCREENING_BLOCKED', 'SCREENING_NEEDS_OVERRIDE']);
 const UNSAFE_DETAIL = /prisma|invocation|\bat\s+\S+\s*\(|\bat\s+\/|node_modules|postgres(ql)?:\/\/|\bSQL\b|ECONN|query engine|\.ts:\d+|\.js:\d+/i;
 
 function readable(error: unknown): string {

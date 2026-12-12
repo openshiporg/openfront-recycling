@@ -132,7 +132,7 @@ export type TicketDetail = Receipt & {
 
 export const getTicket = cache(async (id: string): Promise<GqlResult<TicketDetail | null>> => {
   const r = await gql<{ myTicket: (RawReceipt & { lookupCode?: string | null; amountDueCents?: number | null; invoiceId?: string | null; adjustsId?: string | null }) | null }>(
-    `query($id: ID!) { myTicket(id: $id) { ${RECEIPT_FIELDS} } }`,
+    `query($id: ID!) { myTicket(id: $id) { ${RECEIPT_FIELDS} lookupCode adjustsId invoiceId amountDueCents } }`,
     { id },
   );
   if (!r.ok) return r.notFound ? { ok: true, data: null } : r;
