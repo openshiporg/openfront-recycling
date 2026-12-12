@@ -14,6 +14,8 @@ import { storageConfig } from './lib/storage'
 
 const databaseURL = process.env.DATABASE_URL || 'file:./keystone.db'
 
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is required in production");
+
 const sessionConfig = {
   maxAge: 60 * 60 * 24 * 30,
   secret: process.env.SESSION_SECRET || 'this secret should only be used in development',
