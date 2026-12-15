@@ -4,8 +4,18 @@ import { label, perUnit } from '../lib/format';
 import { LoadError, PageHead, StateCard } from '../components/ui';
 import { priceText } from './PricesPage';
 
-const FALLBACK_IMAGE: Record<string, string> = { ferrous: '/storefront/steel.jpg', non_ferrous: '/storefront/nonferrous.jpg' };
-const CATEGORY_IMAGE: Record<string, string> = { copper: '/storefront/copper.jpg' };
+// Only use a specimen when it illustrates this grade. Other materials keep
+// the yard's own photography or a neutral category caption.
+export function metalPhoto(category: string | null | undefined, name: string) {
+  if (category === 'brass' && /yellow brass/i.test(name)) return '/storefront/tap.webp';
+  if (category === 'brass' && /red brass/i.test(name)) return '/storefront/valve.webp';
+  if (category === 'copper' && /bare bright/i.test(name)) return '/storefront/wire.webp';
+  if (category === 'aluminum' && /rim/i.test(name)) return '/storefront/rims.webp';
+  if (category === 'stainless' && /304|316/.test(name)) return '/storefront/offcuts.webp';
+  if (category === 'ferrous') return '/storefront/steel.jpg';
+  if (category === 'other-non-ferrous') return '/storefront/nonferrous.jpg';
+  return null;
+}
 
 export default async function MaterialsPage({ q, category }: { q?: string | null; category?: string | null }) {
   const [catalogR, boardR] = await Promise.all([getCatalog(), getPriceBoard(null)]);
@@ -47,13 +57,15 @@ export default async function MaterialsPage({ q, category }: { q?: string | null
           <div className="sf-grid sf-grid-4">
             {shown.map((m) => {
               const p = priceBy.get(m.id);
-              const img = m.imageUrl || CATEGORY_IMAGE[m.category?.slug || ''] || FALLBACK_IMAGE[m.category?.kind || ''] || '/storefront/yard-gate.jpg';
+              const img = m.imageUrl || categories.find((c) => c.slug === m.category?.slug)?.imageUrl || metalPhoto(m.category?.slug, m.name);
               return (
                 <Link key={m.id} href={`/materials/${m.slug}`} className="sf-card sf-matcard">
-                  <div className="sf-matcard-img">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img} alt="" loading="lazy" />
-                  </div>
+                  {img ? (
+                    <div className="sf-matcard-img">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={img} alt="" loading="lazy" />
+                    </div>
+                  ) : null}
                   <div className="sf-matcard-body">
                     <span className="sf-muted sf-small">{m.category?.name || label('categoryKind', m.category?.kind)}</span>
                     <strong>{m.name}</strong>

@@ -1,34 +1,24 @@
-/*
- * Storefront theme: Capella. Every colour, font and radius the storefront uses lives here, so a different
- * design is a change to this file only. Colours were picked from the Capella reference image.
- */
+/* Assay: warm paper, ink and fine rules. Retain shared token names for forms. */
 [data-storefront] {
-  /* Page and surfaces */
-  --sf-page: #f6ecdb;          /* warm cream page */
-  --sf-header: #f8eedf;        /* header strip */
-  --sf-card: #fffaea;          /* rounded cream cards */
-  --sf-card-edge: #ead8c1;     /* card border */
-  --sf-rule: #e2cdb3;          /* hairlines on cream */
-
-  /* Rust family */
-  --sf-rust: #a73912;          /* headings and accents on cream */
-  --sf-rust-strong: #84300f;   /* hero block */
-  --sf-rust-deep: #67270e;     /* hero shadow edge */
-  --sf-orange: #c4531e;        /* buttons (top) */
-  --sf-orange-deep: #a73a0b;   /* buttons (bottom) and pressed */
-  --sf-band: #8d300b;          /* facts band and picture tiles */
-  --sf-ember: #c85f2f;         /* footer ridge, highlights on dark */
-
-  /* Dark footer */
-  --sf-footer: #4e1f0d;
-  --sf-footer-text: #f1dfcb;
-  --sf-footer-muted: #d2b49c;
-
-  /* Text */
-  --sf-ink: #2a140b;           /* body text on cream */
-  --sf-ink-muted: #6b4a38;     /* secondary text on cream */
-  --sf-on-rust: #f8e9d6;       /* text on rust */
-  --sf-on-rust-muted: #f0d3bb;
+  --sf-page: #fdf5eb;
+  --sf-header: var(--sf-page);
+  --sf-card: #fffaf4;
+  --sf-card-edge: #d6ccbf;
+  --sf-rule: #d1c7ba;
+  --sf-rust: #211f1c;
+  --sf-rust-strong: #292620;
+  --sf-rust-deep: #171511;
+  --sf-orange: #302c26;
+  --sf-orange-deep: #171511;
+  --sf-band: #302c26;
+  --sf-ember: #a17a4c;
+  --sf-footer: #201e1b;
+  --sf-footer-text: #fdf5eb;
+  --sf-footer-muted: #dfd6ca;
+  --sf-ink: #171511;
+  --sf-ink-muted: #5d554c;
+  --sf-on-rust: #fffaf4;
+  --sf-on-rust-muted: #f1e8dc;
 
   /* States */
   --sf-ok: #2f6b3a;
@@ -40,22 +30,21 @@
   --sf-focus: #1d5fa8;
 
   /* Type */
-  --sf-font-display: var(--font-sf-display), 'Arial Narrow', Impact, sans-serif;
+  --sf-font-display: var(--font-sf-display), Georgia, serif;
   --sf-font-body: var(--font-sf-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sf-font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   /* Shape */
-  --sf-radius-card: 14px;
+  --sf-radius-card: 3px;
   --sf-radius-button: 6px;
   --sf-radius-tile: 8px;
   --sf-radius-pill: 999px;
   --sf-angle: 9%;              /* how far the hero's angled edge leans */
 
-  /* Worn print texture on the rust bands, and the torn edge where they meet the cream page. */
-  --sf-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --sf-worn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .05' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
-  --sf-grain-opacity: 0.22;
-  --sf-worn-opacity: 0.16;
-  --sf-torn-edge: polygon(0 0, 100% 0, 100% calc(100% - 22px), 97% calc(100% - 17px), 93.5% calc(100% - 24px), 89% calc(100% - 15px), 84% calc(100% - 21px), 80% calc(100% - 11px), 75.5% calc(100% - 19px), 71% calc(100% - 14px), 66% calc(100% - 23px), 61.5% calc(100% - 13px), 57% calc(100% - 19px), 52% calc(100% - 9px), 47.5% calc(100% - 18px), 43% calc(100% - 12px), 38% calc(100% - 22px), 33.5% calc(100% - 13px), 29% calc(100% - 20px), 24% calc(100% - 10px), 19.5% calc(100% - 18px), 15% calc(100% - 13px), 10% calc(100% - 22px), 5.5% calc(100% - 14px), 0% calc(100% - 19px));
-  --sf-shadow: 0 10px 28px -14px rgba(78, 31, 13, 0.45);
+  --sf-grain: none;
+  --sf-worn: none;
+  --sf-grain-opacity: 0;
+  --sf-worn-opacity: 0;
+  --sf-torn-edge: none;
+  --sf-shadow: 0 8px 20px -15px rgb(30 25 18 / 25%);
 }

@@ -23,12 +23,12 @@ export function Brand({ business, fallbackName }: { business: Business | null; f
   }
   if (!name) return <span className="sf-brand-name">Home</span>;
   const words = name.trim().split(/\s+/);
-  // A long name sets its first word large and the rest beneath, as the Capella mark does.
+  // The same merchant wordmark runs vertically beside the collection.
   const head = words.length > 2 ? words[0] : name;
   const rest = words.length > 2 ? words.slice(1).join(' ') : null;
   return (
     <span>
-      <span className="sf-brand-name">{head}</span>
+      <span className="sf-brand-name" data-length={head.length > 9 ? 'long' : head.length > 6 ? 'medium' : 'short'}>{head}</span>
       {rest ? <span className="sf-brand-sub">{rest}</span> : null}
     </span>
   );
@@ -60,6 +60,11 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
       <header className="sf-header">
         <div className="sf-wrap sf-header-row">
           <Link href="/" className="sf-brand" aria-label={`${business?.name || fallbackName || 'Home'}, home`}>
+            {!business?.logoUrl ? (
+              <svg className="assay-mark" width="32" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M2 18 9 6h14l7 12H2Zm7-12 7 12 7-12M5 23h22" />
+              </svg>
+            ) : null}
             <Brand business={business} fallbackName={fallbackName} />
           </Link>
           <NavLinks items={NAV} />
@@ -78,9 +83,6 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
       <main id="main" className="sf-main">{children}</main>
 
       <footer className="sf-footer">
-        <div className="sf-footer-ridge" aria-hidden>
-          <svg viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 40V22l60-10 40 8 70-16 60 14 50-6 80 12 60-18 70 10 50-4 90 14 60-12 80 6 50-10 70 12 60-8 70 10 60-14 70 8 50 6V40z" fill="currentColor" /></svg>
-        </div>
         <div className="sf-wrap">
           <div className="sf-footer-row">
             <div>

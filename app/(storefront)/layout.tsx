@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { Barlow, Barlow_Condensed } from 'next/font/google';
+import { Barlow, Cormorant_Garamond } from 'next/font/google';
 import { getBusiness } from '@/features/storefront/lib/data/public';
 import '@/features/storefront/styles/storefront.css';
 
-// Capella: heavy condensed capitals for headings, a plain sans for body text.
-const display = Barlow_Condensed({ variable: '--font-sf-display', weight: ['700', '800'], subsets: ['latin'] });
+const display = Cormorant_Garamond({ variable: '--font-sf-display', style: ['normal', 'italic'], subsets: ['latin'] });
 const body = Barlow({ variable: '--font-sf-body', weight: ['400', '500', '600', '700'], subsets: ['latin'] });
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -3,6 +3,7 @@ import { getMaterial, getPriceBoard, getPriceHistory, getYardRules, getPublicYar
 import { dateTime, label, list, methodsText, perUnit, shortDate, unitPriceText, weight, zoneName } from '../lib/format';
 import { LoadError, PageHead, StateCard } from '../components/ui';
 import { priceText } from './PricesPage';
+import { metalPhoto } from './MaterialsPage';
 
 function HistoryChart({ points, currency, tz }: { points: PricePoint[]; currency: string; tz: string | null }) {
   if (points.length < 2) return <p className="sf-muted">Not enough price changes in the last 90 days to draw a chart.</p>;
@@ -54,6 +55,8 @@ export default async function MaterialPage({ slug, yard }: { slug: string; yard?
   const tz = board?.yard.timezone || null;
   const currency = board?.currencyCode || 'USD';
   const images = [m.imageUrl, ...m.images].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i);
+  const specimen = metalPhoto(m.category?.slug, m.name);
+  if (!images.length && specimen) images.push(specimen);
   const fee = m.direction === 'charge_customer';
 
   return (
@@ -63,10 +66,10 @@ export default async function MaterialPage({ slug, yard }: { slug: string; yard?
         <div className="sf-grid sf-split">
           <div className="sf-stack">
             {images.length ? (
-              <div className="sf-grid sf-grid-2">
+              <div className={images.length > 1 ? 'sf-grid sf-grid-2' : 'sf-grid'}>
                 {images.slice(0, 4).map((src, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt={i === 0 ? m.name : ''} style={{ width: '100%', aspectRatio: '3/2', objectFit: 'cover', borderRadius: 'var(--sf-radius-tile)' }} />
+                  <img key={src} src={src} alt={i === 0 ? m.name : ''} style={{ width: '100%', aspectRatio: '3/2', objectFit: 'contain', borderRadius: 'var(--sf-radius-tile)' }} />
                 ))}
               </div>
             ) : null}

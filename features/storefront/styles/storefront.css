@@ -381,3 +381,125 @@
 .sf-pricecols { columns: 2; column-gap: 20px; }
 .sf-pricecols > .sf-card { break-inside: avoid; display: block; margin: 0 0 20px; }
 @media (max-width: 860px) { .sf-pricecols { columns: 1; } }
+
+/* Assay — the gallery and its captions are links, not a flattened poster. */
+@media screen {
+  .sf-header-row { padding-block: 12px; }
+  .sf-brand-name, .sf-h1, .sf-h2, .sf-h3, .sf-pagehead h1, .sf-pricecat h2 {
+    text-transform: none; font-weight: 600; letter-spacing: -.025em;
+  }
+  .sf-brand-name { font-size: 2.2rem; overflow-wrap: anywhere; }
+  .sf-brand-sub { font: 600 .75rem/1.3 var(--sf-font-body); letter-spacing: .18em; text-transform: uppercase; }
+  .assay-mark { flex: none; }
+  .sf-brand img { max-width: min(42vw, 175px); object-fit: contain; }
+  .sf-signin, .sf-menu > summary { border: 0; padding: 0 4px; }
+  .sf-signin, .sf-signin:hover { background: transparent; color: var(--sf-ink); text-decoration: underline; text-underline-offset: .25em; }
+  .sf-pagehead { background: transparent; color: var(--sf-ink); padding-bottom: 0; }
+  .sf-pagehead h1, .sf-pagehead p, .sf-crumbs { color: inherit; }
+  .sf-pagehead .sf-wrap { padding-bottom: 16px; }
+  .sf-pagehead::before { display: none; }
+  .sf-matcard, .sf-pricecols > .sf-card { background: transparent; box-shadow: none; border: 0; border-top: 1px solid var(--sf-rule); }
+  .sf-matcard-img { background: transparent; }
+  .sf-matcard-img img { object-fit: contain; }
+  .sf-matcard-body strong, .sf-pricecat h2 { font: italic 600 1.65rem/1.05 var(--sf-font-display); }
+  .sf-pricecols .sf-price, .sf-matcard .sf-price { font: 700 1.3rem/1.2 var(--sf-font-display); white-space: normal; }
+  .sf-pricecat { padding-inline: 0; }
+  .sf-pricerow > * { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.assay { container-type: inline-size; max-width: 1800px; margin: auto; font-family: var(--sf-font-display); }
+.assay-intro { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 22px 5%; }
+.assay-intro h1 { margin: 0; font: italic 500 clamp(1.85rem, 3.4vw, 3rem)/1 var(--sf-font-display); letter-spacing: -.025em; }
+.assay nav { display: flex; flex-wrap: wrap; gap: 0 1.8em; font-size: 1.35rem; font-weight: 600; }
+.assay nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .4em; }
+.assay nav a:hover, .assay-piece:hover em, .assay-piece:focus-visible em { text-decoration: underline; text-underline-offset: .16em; }
+.assay-works { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 36px 16px; padding: 0 4% 32px; }
+.assay-piece { display: flex; flex-direction: column; min-width: 0; align-items: center; text-decoration: none; }
+.assay-piece img { display: block; width: 100%; height: 230px; object-fit: contain; }
+.assay-label { display: grid; font-size: 1.2rem; line-height: 1.12; font-style: italic; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
+.assay-label em, .assay-label strong { font-size: 1.3em; font-weight: 600; }
+.assay-label strong { margin-top: .15em; font-style: normal; font-weight: 700; }
+.assay-guide { border-top: 1px solid var(--sf-rule); margin: 0 3%; padding: 2rem 0; }
+.assay-guide p { margin: 0 0 .75rem; font: 400 1.05rem/1.5 var(--sf-font-body); max-width: 65ch; }
+.assay-guide h2 { margin: 1em 0 .35em; font: italic 600 2.5rem/1 var(--sf-font-display); }
+
+/* The homepage alone uses the left margin for the merchant and menu. */
+@media screen and (min-width: 1024px) {
+  [data-storefront]:has(.assay) { position: relative; }
+  .sf-header:has(+ .sf-main .assay) {
+    position: absolute; left: max(0px, calc(50% - 900px)); top: 0; width: min(12vw, 216px);
+    background: transparent; border: 0;
+  }
+  .sf-header:has(+ .sf-main .assay) .sf-header-row { display: flex; flex-direction: column; padding: min(2vw, 36px) 8px 0; gap: 10px; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand { display: block; text-align: center; max-width: 100%; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-name {
+    writing-mode: vertical-rl; transform: rotate(180deg); display: block; margin: auto;
+    font-weight: 300; letter-spacing: -.055em; line-height: 1;
+  }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-name[data-length="medium"] { font-size: min(4.6vw, 82px); }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-name[data-length="long"] { writing-mode: horizontal-tb; transform: none; font-size: 1.8rem; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-sub {
+    max-width: 100%; margin-top: 1.45em; font-size: clamp(.72rem, .95vw, 1.1rem);
+    line-height: 1.7; letter-spacing: .22em; overflow-wrap: anywhere;
+  }
+  .sf-header:has(+ .sf-main .assay) .sf-brand img { max-width: 100%; }
+  .sf-header:has(+ .sf-main .assay) :is(.sf-nav,.sf-phone,.sf-header-side) { display: none; }
+  .sf-header:has(+ .sf-main .assay) .assay-mark { margin: 0 auto 8px; height: 18px; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand > span { display: block; max-width: 100%; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-name { white-space: nowrap; font-size: min(6.65vw, 120px); }
+  .sf-header:has(+ .sf-main .assay) .sf-menu { display: block; margin: 0; }
+  .sf-header:has(+ .sf-main .assay) .sf-menu-panel { width: 240px; right: auto; }
+  .sf-header:has(+ .sf-main .assay) .sf-brand-name[data-length="long"] { white-space: normal; }
+  .assay-intro { padding: 1.65cqw 2.25cqw 1cqw 13.35cqw; }
+  .assay-intro h1 { font-size: 2.55cqw; }
+  .assay-intro nav { font-size: max(1.2rem, 1.45cqw); gap: 3.4cqw; }
+  .assay-works:not(.assay-full), .assay:not(:has(.assay-full)) .assay-guide { margin-left: 13%; }
+  .assay:not(:has(.assay-full)) { min-height: 65cqw; }
+  .assay-full {
+    margin-top: -4.3cqw; padding: 0 0 2.8cqw; gap: 1.4cqw 0;
+    grid-template-columns: repeat(100, minmax(0, 1fr));
+  }
+  .assay-full .assay-piece { align-self: start; }
+  .assay-full .assay-label { font-size: max(1.05rem, 1.52cqw); }
+  .assay-full .assay-piece:nth-child(1) { grid-column: 15 / 48; margin-top: 2cqw; }
+  .assay-full .assay-piece:nth-child(1) img { height: 27cqw; }
+  .assay-full .assay-piece:nth-child(1):has(img[src="/storefront/tap.webp"]) .assay-label { margin-top: -5cqw; margin-left: 5cqw; align-self: start; max-width: 18cqw; }
+  .assay-full .assay-piece:nth-child(2) { grid-column: 50 / 93; }
+  .assay-full .assay-piece:nth-child(2) img { height: 27cqw; }
+  .assay-full .assay-piece:nth-child(2):not(:has(img[src="/storefront/wire.webp"])) { margin-top: 2cqw; }
+  .assay-full .assay-piece:nth-child(3) { grid-column: 3 / 35; }
+  [data-storefront]:has(.sf-header .sf-brand-name[data-length="long"]) .assay-full .assay-piece:nth-child(3) { grid-column: 14 / 35; }
+  .assay-full .assay-piece:nth-child(3) img { height: 22cqw; }
+  .assay-full .assay-piece:nth-child(4) { grid-column: 37 / 63; margin-top: -2cqw; }
+  .assay-full .assay-piece:nth-child(4) img { height: 24cqw; }
+  .assay-full .assay-piece:nth-child(5) { grid-column: 63 / 100; }
+  .assay-full .assay-piece:nth-child(5) img { height: 22cqw; }
+  .assay-intro { position: relative; z-index: 1; pointer-events: none; }
+  .assay-intro nav { pointer-events: auto; }
+}
+@media (max-width: 1023px) {
+  .assay-works { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .assay-piece img { height: 32vw; margin-bottom: 8px; }
+  .assay-guide { margin: 0 5%; }
+}
+@media (max-width: 640px) {
+  .assay-intro { flex-direction: column; gap: 6px; }
+  .assay-intro h1 { font-size: clamp(2rem, 9vw, 3rem); }
+  .assay-intro nav { justify-content: space-between; width: 100%; gap: 0 12px; }
+  .assay-works { padding: 0 5% 32px; gap: 30px 12px; }
+  .assay-piece:first-child { grid-column: 1 / -1; }
+  .assay-piece:first-child img { height: 62vw; }
+  .assay-label { font-size: 1rem; }
+  .assay-label em, .assay-label strong { font-size: 1.23rem; }
+  .assay-piece:first-child .assay-label { font-size: 1.22rem; }
+  .assay-piece:first-child .assay-label em, .assay-piece:first-child .assay-label strong { font-size: 1.75rem; }
+  .sf-brand { gap: 6px; }
+  .sf-brand-name { font-size: 1.7rem; }
+  .sf-brand-sub { font-size: .65rem; letter-spacing: .1em; }
+  .sf-header-side .sf-phone { display: none; }
+  .sf-menu > summary { gap: 4px; }
+}
+@media (max-width: 370px) {
+  .assay-works { grid-template-columns: 1fr; }
+  .assay-piece img { height: 60vw; }
+}
