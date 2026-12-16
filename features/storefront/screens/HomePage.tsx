@@ -51,6 +51,7 @@ export default async function HomePage() {
   const publicYard = yard && yard.acceptsPublic !== false;
   const anotherPublicYard = yards.some((other) => other.acceptsPublic !== false);
   const picks = collection(board?.entries || []);
+  const textRate = picks.length === 0 ? board?.entries.find((row) => row.direction === 'pay_seller') : undefined;
   const methods = rules?.payoutMethods?.length ? rules.payoutMethods : yard?.payoutMethods;
   const held = rules?.defaultPaymentHoldDays || rules?.restrictions.some((r) => r.paymentHoldDays);
 
@@ -80,6 +81,12 @@ export default async function HomePage() {
         </section>
       ) : null}
       <section className="assay-guide" aria-label="Price board and yard details">
+        {board && textRate ? (
+          <p className="assay-label">
+            <span>Grade: {textRate.materialName}</span>
+            <strong>{priceText(textRate, board.currencyCode)} / {unitLabel(textRate.unit)}</strong>
+          </p>
+        ) : null}
         {!boardR.ok ? <LoadError what="the price board" /> : board?.entries.length ? (
           <p>{board.yard.name} · {board.publishedAt ? <>Published {dateTime(board.publishedAt, tz)}</> : 'Publication date unavailable'}</p>
         ) : <p>No prices published. Contact the yard for a quote.</p>}
