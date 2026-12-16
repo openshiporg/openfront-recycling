@@ -51,7 +51,7 @@ export async function ScaleHousePage({ searchParams }: Props) {
                           <span className="font-medium">{v.sellerName || 'Seller'}</span>
                           <Tag tone={v.status === 'arrived' ? 'live' : 'info'}>{v.status}</Tag>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">Visit {v.code || '—'}{v.vehiclePlate ? ` · ${v.vehiclePlate}` : ''}{v.plannedDate ? ` · ${timeIn(v.plannedDate, yard.timezone)}` : ''}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Visit {v.code || '—'}{v.vehiclePlate ? ` · ${v.vehiclePlate}` : ''}{v.plannedDate ? ` · ${v.plannedDate.slice(0, 10)}` : ''}</p>
                         {v.expectedItems.length ? <p className="mt-1 text-xs">{v.expectedItems.join(', ')}</p> : null}
                         {canOpen ? <div className="mt-2"><NewTicketDrawer yardId={yard.id} yardName={yard.name} visit={{ code: v.code || '', sellerId: v.sellerId, sellerName: v.sellerName, plate: v.vehiclePlate }} /></div> : null}
                       </li>
