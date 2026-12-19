@@ -3,7 +3,7 @@ import { hasFlag, isStaff, seesAllYards } from '../access'
 import { CommandError, refuse, requireYard } from '../lib/command'
 import { normalizeId } from '../lib/domain'
 import { formatTicketNumber } from '../models/tickets'
-import { ticketComplianceChecklist } from './tickets'
+import { ticketComplianceChecklist, visitExpiresAt } from './tickets'
 
 /**
  * Staff reads for the dashboard (dissertation §9): scale-house board, drawer state, price board grid
@@ -18,6 +18,16 @@ const staffOnly = (c: any, ...flags: string[]) => {
   if (flags.length && !flags.some((f) => hasFlag(c.session, f as any))) throw new CommandError('Your role cannot see this.', 'FORBIDDEN')
 }
 const sellerName = (s: any) => (s ? `${s.firstName} ${s.lastName}`.trim() : null)
+
+// The date label is stored at UTC midnight. It is not the instant the yard opens.
+function localDateStamp(now: Date, fmt: Intl.DateTimeFormat) {
+  const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]))
+  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day))
+}
+
+function dateFormatter(timeZone: string) {
+  return new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+}
 
 /** Start of "today" in the yard's time zone, as a UTC instant. */
 export function startOfLocalDay(now: Date, timeZone: string) {
@@ -34,16 +44,19 @@ export function startOfLocalDay(now: Date, timeZone: string) {
 export async function scaleHouseBoard(prisma: any, yardId: string, now = new Date()) {
   const yard = await prisma.yard.findUnique({ where: { id: yardId } })
   if (!yard) refuse('Yard not found.')
-  const dayStart = startOfLocalDay(now, yard.timezone || 'America/New_York')
-  const dayEnd = new Date(dayStart.getTime() + DAY)
+  // Visit.plannedDate is a calendar label encoded at UTC midnight, not an appointment time.
+  const today = localDateStamp(now, dateFormatter(yard.timezone || 'America/New_York'))
+  const dayEnd = new Date(today + DAY)
 
   const visits = await prisma.visit.findMany({
-    where: { yardId, status: { in: ['booked', 'arrived'] }, plannedDate: { gte: new Date(dayStart.getTime() - DAY), lt: dayEnd } },
+    where: { yardId, status: { in: ['booked', 'arrived'] }, plannedDate: { gte: new Date(today - DAY), lt: dayEnd } },
     include: { seller: true, vehicle: true },
     orderBy: [{ status: 'asc' }, { plannedDate: 'asc' }],
   })
   const visitIdsWithTicket = new Set((await prisma.scaleTicket.findMany({ where: { visitId: { in: visits.map((v: any) => v.id) } }, select: { visitId: true } })).map((t: any) => t.visitId))
-  const checkedIn = visits.filter((v: any) => !visitIdsWithTicket.has(v.id)).map((v: any) => ({
+  const checkedIn = visits.filter((v: any) =>
+    !visitIdsWithTicket.has(v.id) && (v.status !== 'booked' || visitExpiresAt(v.plannedDate) > now)
+  ).map((v: any) => ({
     visitId: v.id, code: v.code, status: v.status, sellerId: v.sellerId, sellerName: sellerName(v.seller), plannedDate: v.plannedDate,
     vehiclePlate: v.vehicle?.plate || null, expectedItems: Array.isArray(v.expectedItems) ? v.expectedItems.map((i: any) => i?.materialName || i?.name || String(i)).filter(Boolean) : [],
   }))
