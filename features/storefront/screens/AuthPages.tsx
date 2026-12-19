@@ -36,7 +36,7 @@ export async function RegisterPage({ next }: { next?: string | null }) {
       <PageHead title="Create an account" lead="It takes a minute. After this you add your ID and vehicle once, and checking in takes seconds." />
       <Narrow>
         <RegisterForm next={safe(next)} />
-        <p className="sf-small sf-muted" style={{ margin: '16px 0 0' }}>Already have an account? <Link className="sf-link" href="/account/sign-in">Sign in</Link></p>
+        <p className="sf-small sf-muted" style={{ margin: '16px 0 0' }}>Already have an account? <Link className="sf-link" href={`/account/sign-in${next ? `?next=${encodeURIComponent(safe(next))}` : ''}`}>Sign in</Link></p>
       </Narrow>
     </>
   );

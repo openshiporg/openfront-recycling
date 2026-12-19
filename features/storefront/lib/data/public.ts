@@ -1,3 +1,4 @@
+import { todayIn } from '../format';
 import { cache } from 'react';
 import { gql, type GqlResult } from './client';
 
@@ -139,7 +140,9 @@ export type ContainerType = {
 };
 
 const YARD_FIELDS = `id name slug addressLine1 addressLine2 city region postalCode country latitude longitude phone email timezone hours acceptsPublic scaleTypes publicNotes payoutMethods
-  closures(orderBy: [{ date: asc }], take: 20) { id date reason isPartial openTime closeTime }`;
+  closures(where: { date: { gte: $since, lt: $until } }, orderBy: [{ date: asc }, { id: asc }], take: 20, skip: $skip) {
+    id date reason isPartial openTime closeTime
+  }`;
 
 export const getBusiness = cache(async (): Promise<GqlResult<Business | null>> => {
   const r = await gql<{ publicBusiness: Business | null }>(`query { publicBusiness { name legalName logoUrl weightUnit currencyCode timezone isNonprofit ein supportEmail supportPhone about } }`);
@@ -147,17 +150,43 @@ export const getBusiness = cache(async (): Promise<GqlResult<Business | null>> =
 });
 
 export const getYards = cache(async (): Promise<GqlResult<Yard[]>> => {
-  const r = await gql<{ yards: Yard[] }>(`query { yards(where: { status: { equals: "active" } }, orderBy: [{ name: asc }]) { ${YARD_FIELDS} } }`);
+  // Include every local today and the next month. Page a dense history
+  // within this window rather than letting old records consume the limit.
+  const since = todayIn('UTC', -1) + 'T00:00:00.000Z';
+  const until = todayIn('UTC', 33) + 'T00:00:00.000Z';
+  const r = await gql<{ yards: Yard[] }>(
+    `query($since: DateTime!, $until: DateTime!, $skip: Int!) {
+      yards(where: { status: { equals: "active" } }, orderBy: [{ name: asc }]) { ${YARD_FIELDS} }
+    }`, { since, until, skip: 0 },
+  );
   if (!r.ok) return r;
-  // Closures already past are not news.
-  const cutoff = Date.now() - 86400000;
-  return { ok: true, data: r.data.yards.map((y) => ({ ...y, payoutMethods: Array.isArray(y.payoutMethods) ? y.payoutMethods : [], closures: (y.closures || []).filter((c) => new Date(c.date).getTime() >= cutoff) })) };
+  for (const y of r.data.yards) {
+    if (y.closures?.length !== 20) continue;
+    for (let skip = 20; ; skip += 20) {
+      const more = await gql<{ yardClosures: Closure[] }>(
+        `query($yard: ID!, $since: DateTime!, $until: DateTime!, $skip: Int!) {
+          yardClosures(where: { yard: { id: { equals: $yard } }, date: { gte: $since, lt: $until } },
+            orderBy: [{ date: asc }, { id: asc }], take: 20, skip: $skip) {
+            id date reason isPartial openTime closeTime
+          }
+        }`, { yard: y.id, since, until, skip },
+      );
+      if (!more.ok) return more;
+      y.closures.push(...more.data.yardClosures);
+      if (more.data.yardClosures.length < 20) break;
+    }
+  }
+  return { ok: true, data: r.data.yards.map((y) => {
+    const today = todayIn(y.timezone);
+    return { ...y, payoutMethods: Array.isArray(y.payoutMethods) ? y.payoutMethods : [],
+      closures: (y.closures || []).filter((c) => c.date.slice(0, 10) >= today) };
+  }) };
 });
 
 /** Yards that take walk-in sellers: the ones the public price, calculator and rules pages offer. */
 export const getPublicYards = cache(async (): Promise<GqlResult<Yard[]>> => {
   const r = await getYards();
-  return r.ok ? { ok: true, data: r.data.filter((y) => y.acceptsPublic !== false) } : r;
+  return r.ok ? { ok: true, data: r.data.filter((y) => y.acceptsPublic === true && !!y.slug) } : r;
 });
 
 export const getYard = cache(async (slug: string): Promise<GqlResult<Yard | null>> => {
@@ -169,11 +198,14 @@ export const getYard = cache(async (slug: string): Promise<GqlResult<Yard | null
 const PRICE_ROW = `materialId materialName materialSlug categoryName categorySlug categorySortOrder direction unit unitPrice unitPriceHigh effectiveFrom imageUrl`;
 
 export const getPriceBoard = cache(async (yardSlug?: string | null): Promise<GqlResult<PriceBoard | null>> => {
+  if (yardSlug === '') return { ok: true, data: null };
   const r = await gql<{ publicPriceBoard: PriceBoard | null }>(
     `query($yardSlug: String) { publicPriceBoard(yardSlug: $yardSlug) { yard { id name slug timezone } publishedAt currencyCode weightUnit entries { ${PRICE_ROW} } } }`,
     { yardSlug: yardSlug || null },
   );
-  return r.ok ? { ok: true, data: r.data.publicPriceBoard } : r;
+  if (!r.ok) return r;
+  const board = r.data.publicPriceBoard;
+  return { ok: true, data: yardSlug && board?.yard.slug !== yardSlug ? null : board };
 });
 
 export const getYardRules = cache(async (yardSlug: string): Promise<GqlResult<YardRules | null>> => {

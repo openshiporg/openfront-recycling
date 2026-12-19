@@ -5,13 +5,14 @@ import { PrintButton } from '../components/PrintButton';
 
 /** P4: a plain sheet for the counter window. No site chrome. */
 export default async function PriceSheetPage({ yard }: { yard?: string | null }) {
-  const [boardR, businessR] = await Promise.all([getPriceBoard(yard || null), getBusiness()]);
+  const [boardR, businessR] = await Promise.all([getPriceBoard(yard), getBusiness()]);
   if (!boardR.ok || !boardR.data) {
     return <div className="sf-print"><h1>Price sheet</h1><p>{boardR.ok ? 'This yard has not published prices yet.' : 'Prices could not be loaded. Try again in a moment.'}</p></div>;
   }
   const board = boardR.data;
   const yardR = await getYard(board.yard.slug);
   const y = yardR.ok ? yardR.data : null;
+  if (yard != null && (!y?.acceptsPublic || y.slug !== yard)) return <p>Choose a public yard for a price sheet.</p>;
   const business = businessR.ok ? businessR.data : null;
   const addr = y ? address(y) : null;
   const tz = board.yard.timezone;

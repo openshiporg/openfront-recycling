@@ -1,21 +1,27 @@
 import Link from 'next/link';
 import { getYardRules, getYards } from '../lib/data/public';
 import { IconCash, IconLaptopCheck, IconQr, IconTruckScale } from '../components/icons';
-import { PageHead } from '../components/ui';
+import { selectPublic, yardParam, yardQuery } from '../lib/yard';
+import { ChooseYard, LoadError, PageHead } from '../components/ui';
 import { PaymentFacts, WhatToBring } from './RulesPage';
 
 /** P10: how selling works, and the way into check-in. */
-export default async function SellPage() {
+export default async function SellPage({ searchParams }: { searchParams?: Promise<{ yard?: string | string[] }> }) {
+  const slug = yardParam((await searchParams)?.yard);
   const yardsR = await getYards();
-  const yards = yardsR.ok ? yardsR.data : [];
-  const rulesR = yards[0] ? await getYardRules(yards[0].slug) : null;
+  if (!yardsR.ok) return <LoadError what="yard information" />;
+  const yards = yardsR.data;
+  const selected = selectPublic(yards, slug);
+  if (!selected) return <ChooseYard />;
+  const query = yardQuery(selected.slug);
+  const rulesR = await getYardRules(selected.slug);
   const rules = rulesR?.ok ? rulesR.data : null;
   return (
     <>
-      <PageHead title="Sell your scrap" crumbs={[{ href: '/', label: 'Home' }, { label: 'Sell scrap' }]} lead="Check in online before you drive over. Your details are ready at the scale, so the window takes minutes, not a queue.">
+      <PageHead title="Sell your scrap" crumbs={[{ href: '/' + query, label: 'Home' }, { label: 'Sell scrap' }]} lead="Check in online before you drive over. Your details are ready at the scale, so the window takes minutes, not a queue.">
         <div className="sf-cluster" style={{ marginTop: 20 }}>
-          <Link className="sf-btn sf-btn-light" href="/sell/check-in">Check in now</Link>
-          <Link className="sf-btn sf-btn-ghost" style={{ color: 'var(--sf-on-rust)', borderColor: 'var(--sf-on-rust)' }} href="/prices">Today’s prices</Link>
+          <Link className="sf-btn sf-btn-light" href={'/sell/check-in' + query}>Check in now</Link>
+          <Link className="sf-btn sf-btn-ghost" href={'/prices' + query}>Today’s prices</Link>
         </div>
       </PageHead>
       <div className="sf-wrap sf-section sf-stack">
@@ -32,8 +38,8 @@ export default async function SellPage() {
           </div>
         ) : null}
         <div className="sf-grid sf-grid-3">
-          <Link className="sf-bizlink" href="/calculator"><div><strong>Estimate your load</strong><span>See what today’s prices come to</span></div></Link>
-          <Link className="sf-bizlink" href="/rules"><div><strong>Selling rules</strong><span>ID, payment, and items with special rules</span></div></Link>
+          <Link className="sf-bizlink" href={'/calculator' + query}><div><strong>Estimate your load</strong><span>See what today’s prices come to</span></div></Link>
+          <Link className="sf-bizlink" href={'/rules' + query}><div><strong>Selling rules</strong><span>ID, payment, and items with special rules</span></div></Link>
           <Link className="sf-bizlink" href="/track"><div><strong>Find a receipt</strong><span>With the number and code on your ticket</span></div></Link>
         </div>
         <p className="sf-muted">No account? You can still sell at the window with your ID. Checking in online is quicker. Large amounts or regular loads? <Link className="sf-link" href="/commercial">Open a business account</Link> or <Link className="sf-link" href="/pickup">ask us to pick it up</Link>.</p>

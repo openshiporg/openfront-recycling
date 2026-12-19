@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
-import { Barlow, Cormorant_Garamond } from 'next/font/google';
 import { getBusiness } from '@/features/storefront/lib/data/public';
 import '@/features/storefront/styles/storefront.css';
-
-const display = Cormorant_Garamond({ variable: '--font-sf-display', style: ['normal', 'italic'], subsets: ['latin'] });
-const body = Barlow({ variable: '--font-sf-body', weight: ['400', '500', '600', '700'], subsets: ['latin'] });
+import '@/features/storefront/styles/looproom.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const r = await getBusiness();
@@ -18,5 +15,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function StorefrontLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${display.variable} ${body.variable}`}>{children}</div>;
+  return <>{children}</>;
 }

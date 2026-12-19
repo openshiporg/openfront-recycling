@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createVisitAction } from '../../lib/actions';
 import { ActionForm, Submit } from '../ActionForm';
@@ -15,12 +14,11 @@ type Props = {
   vehicles: Array<{ id: string; label: string }>;
   requirePlate: boolean;
   materials: Array<{ id: string; name: string; category: string; fee: boolean }>;
-  weightUnit: 'lb' | 'kg';
+  weightUnit: 'lb' | 'kg' | undefined;
   idempotencyKey: string;
 };
 
 export function CheckInForm(p: Props) {
-  const router = useRouter();
   const [picked, setPicked] = useState<string[]>([]);
   const cats = [...new Set(p.materials.map((m) => m.category))];
   const toggle = (id: string) => setPicked((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
@@ -29,16 +27,14 @@ export function CheckInForm(p: Props) {
       {(f) => (
         <>
           <input type="hidden" name="idempotencyKey" value={p.idempotencyKey} />
+          <input type="hidden" name="yardSlug" value={p.yardSlug} />
           {p.yards.length > 1 ? (
-            <div className="sf-field">
-              <label htmlFor="yd">Yard</label>
-              <select id="yd" name="yardSlug" className="sf-select" defaultValue={p.yardSlug} onChange={(e) => router.push(`/sell/check-in?yard=${e.target.value}`)}>
-                {p.yards.map((y) => <option key={y.slug} value={y.slug}>{y.name}</option>)}
-              </select>
-            </div>
-          ) : (
-            <><input type="hidden" name="yardSlug" value={p.yardSlug} /><p style={{ margin: 0 }}><strong>Yard:</strong> {p.yards[0]?.name}</p></>
-          )}
+            <nav className="sf-yardswitch" aria-label="Choose a yard">
+              {p.yards.map((y) => (
+                <Link key={y.slug} href={'/sell/check-in?yard=' + encodeURIComponent(y.slug)} aria-current={y.slug === p.yardSlug ? 'true' : undefined}>{y.name}</Link>
+              ))}
+            </nav>
+          ) : <p style={{ margin: 0 }}><strong>Yard:</strong> {p.yards[0]?.name}</p>}
           <div className="sf-field">
             <label htmlFor="dt">Day you’re coming</label>
             <input id="dt" name="plannedDate" type="date" className="sf-input" required min={p.minDate} max={p.maxDate} defaultValue={f.plannedDate || p.minDate} />
@@ -54,7 +50,7 @@ export function CheckInForm(p: Props) {
             ) : (
               <p className={`sf-note ${p.requirePlate ? 'sf-note-warn' : ''}`} style={{ margin: 0 }}>
                 {p.requirePlate ? 'This yard records the plate of every vehicle. ' : 'No vehicle on file. '}
-                <Link className="sf-link" href="/account/vehicles?next=/sell/check-in">Add a vehicle</Link>
+                <Link className="sf-link" href={{ pathname: '/account/vehicles', query: { next: '/sell/check-in?yard=' + encodeURIComponent(p.yardSlug) } }}>Add a vehicle</Link>
               </p>
             )}
           </div>
@@ -69,7 +65,7 @@ export function CheckInForm(p: Props) {
                       <div key={m.id} className="sf-check" style={{ flexWrap: 'wrap' }}>
                         <input id={`mt${m.id}`} type="checkbox" name="materialId" value={m.id} checked={picked.includes(m.id)} onChange={() => toggle(m.id)} />
                         <label htmlFor={`mt${m.id}`} style={{ flex: 1, fontWeight: 600 }}>{m.name}{m.fee ? <span className="sf-muted" style={{ fontWeight: 400 }}> (fee)</span> : null}</label>
-                        {picked.includes(m.id) ? (
+                        {p.weightUnit && picked.includes(m.id) ? (
                           <input aria-label={`About how much ${m.name}, in ${p.weightUnit}`} name={`weight_${m.id}`} type="number" min="0" step="1" inputMode="numeric" className="sf-input" style={{ width: 130, minHeight: 44 }} placeholder={`About ${p.weightUnit}`} />
                         ) : null}
                       </div>

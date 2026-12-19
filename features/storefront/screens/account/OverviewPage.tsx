@@ -1,11 +1,13 @@
 import Link from 'next/link';
+import { yardParam, yardQuery } from '../../lib/yard';
 import { getOverview } from '../../lib/data/seller';
 import { calendarDate, label, money, shortDate, weight } from '../../lib/format';
 import { LoadError } from '../../components/ui';
 import { AccountTitle } from './AccountLayout';
 
 /** S1 */
-export default async function OverviewPage() {
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<{ yard?: string | string[] }> }) {
+  const query = yardQuery(yardParam((await searchParams)?.yard));
   const r = await getOverview();
   if (!r.ok) return <LoadError what="your account" />;
   const o = r.data;
@@ -20,7 +22,7 @@ export default async function OverviewPage() {
   return (
     <>
       <AccountTitle title={s ? `Hello, ${s.firstName}` : 'Your account'} lead={s?.status === 'do_not_buy' ? label('sellerStatus', s.status) : undefined}>
-        <Link className="sf-btn" href="/sell/check-in">Check in to sell</Link>
+        <Link className="sf-btn" href={'/sell/check-in' + query}>Check in to sell</Link>
       </AccountTitle>
 
       {!ready ? (
@@ -28,7 +30,7 @@ export default async function OverviewPage() {
           <h2 className="sf-h3" style={{ marginBottom: 8 }}>Get ready to check in</h2>
           <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 8 }}>
             {steps.map((x) => (
-              <li key={x.href}>{x.done ? <span className="sf-badge sf-badge-ok">Done</span> : <Link className="sf-link" href={x.href}>{x.text}</Link>} {x.done ? x.text : null}</li>
+              <li key={x.href}>{x.done ? <span className="sf-badge sf-badge-ok">Done</span> : <Link className="sf-link" href={x.href + query}>{x.text}</Link>} {x.done ? x.text : null}</li>
             ))}
           </ol>
         </section>
@@ -52,7 +54,7 @@ export default async function OverviewPage() {
         <div className="sf-card sf-stat"><span>Weight sold</span><strong>{weight(o?.lifetimeWeight || 0, o?.weightUnit)}</strong></div>
       </div>
       {(o?.heldCents || 0) > 0 ? <p className="sf-note sf-note-warn" style={{ margin: 0 }}>Some of your money is on hold under the yard’s rules. <Link className="sf-link" href="/account/payouts">See when it is released</Link>.</p> : null}
-      <div className="sf-cluster"><Link className="sf-link" href="/account/tickets">All tickets</Link><Link className="sf-link" href="/account/payouts">All payouts</Link><Link className="sf-link" href="/account/visits">Visits</Link></div>
+      <div className="sf-cluster"><Link className="sf-link" href="/account/tickets">All tickets</Link><Link className="sf-link" href="/account/payouts">All payouts</Link><Link className="sf-link" href={'/account/visits' + query}>Visits</Link></div>
     </>
   );
 }

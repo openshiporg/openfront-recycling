@@ -7,6 +7,16 @@ import { label, money, perUnit, shortDate, unitPriceText, weight } from '../lib/
 import { LoadError, PageHead, StateCard } from '../components/ui';
 import { OfferForm } from '../components/forms/OfferForm';
 
+// The listing has an exclusive cutoff instant, not a yard-local calendar date.
+function closingTime(value: string) {
+  const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.exec(value);
+  if (!match) return '—';
+  const day = new Date(match[1] + 'T00:00:00Z');
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime()) || day.toISOString().slice(0, 10) !== match[1]) return '—';
+  return instant.toISOString().replace('T', ' ').replace(/(?:\.000)?Z$/, ' UTC');
+}
+
 function ListingFacts({ l, unitLabel, cur }: { l: MarketListing; unitLabel: 'lb' | 'kg'; cur: string }) {
   return (
     <dl className="sf-grid sf-grid-2" style={{ margin: 0, gap: 10 }}>
@@ -15,7 +25,7 @@ function ListingFacts({ l, unitLabel, cur }: { l: MarketListing; unitLabel: 'lb'
       <div><dt className="sf-small sf-muted">Form</dt><dd style={{ margin: 0 }}>{label('form', l.form)}</dd></div>
       <div><dt className="sf-small sf-muted">At</dt><dd style={{ margin: 0 }}>{l.yardName || '—'}</dd></div>
       {l.minimumWeight ? <div><dt className="sf-small sf-muted">Smallest lot</dt><dd style={{ margin: 0 }} className="sf-num">{weight(l.minimumWeight, unitLabel)}</dd></div> : null}
-      {l.closesAt ? <div><dt className="sf-small sf-muted">Closes</dt><dd style={{ margin: 0 }}>{shortDate(l.closesAt, null, true)}</dd></div> : null}
+      {l.closesAt ? <div style={{ gridColumn: '1 / -1' }}><dt className="sf-small sf-muted">Closing time (exclusive)</dt><dd style={{ margin: 0 }}>{closingTime(l.closesAt)}</dd></div> : null}
     </dl>
   );
 }

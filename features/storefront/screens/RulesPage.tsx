@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { getYardRules, getPublicYards, type YardRules } from '../lib/data/public';
 import { label, list, methodsText, money } from '../lib/format';
-import { LoadError, NotOpenYet, PageHead, StateCard } from '../components/ui';
+import { selectPublic, yardQuery as queryForYard } from '../lib/yard';
+import { ChooseYard, LoadError, NotOpenYet, PageHead, StateCard } from '../components/ui';
 
 /** What to bring, as a plain list from the yard's rules profile. Shared with check-in (S5). */
 export function WhatToBring({ rules }: { rules: YardRules }) {
@@ -31,10 +32,11 @@ export default async function RulesPage({ yard }: { yard?: string | null }) {
   const yardsR = await getPublicYards();
   if (!yardsR.ok) return (<><PageHead title="Selling rules" /><LoadError what="the selling rules" /></>);
   const yards = yardsR.data;
-  if (!yards.length) return <NotOpenYet />;
-  const current = yards.find((y) => y.slug === yard) || yards[0];
+  if (!yards.length && yard == null) return <NotOpenYet />;
+  const current = selectPublic(yards, yard);
+  if (!current) return <ChooseYard />;
   const rulesR = await getYardRules(current.slug);
-  const head = <PageHead title="Selling rules" crumbs={[{ href: '/', label: 'Home' }, { label: 'Selling rules' }]} lead={`What to bring, how you get paid, and what ${current.name} cannot take.`} />;
+  const head = <PageHead title="Selling rules" crumbs={[{ href: '/' + queryForYard(yard), label: 'Home' }, { label: 'Selling rules' }]} lead={`What to bring, how you get paid, and what ${current.name} cannot take.`} />;
   if (!rulesR.ok) return (<>{head}<LoadError what="the selling rules" /></>);
   const rules = rulesR.data;
   if (!rules) return (<>{head}<StateCard title="Rules not published">Call {current.name} to ask what to bring.</StateCard></>);
@@ -46,7 +48,7 @@ export default async function RulesPage({ yard }: { yard?: string | null }) {
       <div className="sf-wrap sf-section sf-stack">
         {yards.length > 1 ? (
           <nav className="sf-yardswitch" aria-label="Choose a yard">
-            {yards.map((y) => <Link key={y.id} href={`/rules?yard=${y.slug}`} aria-current={y.slug === current.slug ? 'true' : undefined}>{y.name}</Link>)}
+            {yards.map((y) => <Link key={y.id} href={`/rules?yard=${encodeURIComponent(y.slug)}`} aria-current={y.slug === current.slug ? 'true' : undefined}>{y.name}</Link>)}
           </nav>
         ) : null}
         <div className="sf-grid sf-grid-2">
@@ -62,7 +64,7 @@ export default async function RulesPage({ yard }: { yard?: string | null }) {
                 <tbody>
                   {other.map((r, i) => (
                     <tr key={i}>
-                      <td>{r.materialSlug ? <Link className="sf-link" href={`/materials/${r.materialSlug}`}>{r.materialName || r.label}</Link> : r.materialName || r.categoryName || r.label}</td>
+                      <td>{r.materialSlug ? <Link className="sf-link" href={`/materials/${r.materialSlug}${queryForYard(current.slug)}`}>{r.materialName || r.label}</Link> : r.materialName || r.categoryName || r.label}</td>
                       <td>{label('restriction', r.kind)}</td>
                       <td>
                         {[
@@ -89,7 +91,7 @@ export default async function RulesPage({ yard }: { yard?: string | null }) {
           </section>
         ) : null}
         {rules.ownershipStatement ? <section className="sf-card sf-card-flat"><h2 className="sf-h3" style={{ marginBottom: 6 }}>What you sign</h2><p style={{ margin: 0, whiteSpace: 'pre-line' }}>{rules.ownershipStatement}</p></section> : null}
-        <div className="sf-cluster"><Link className="sf-btn" href="/sell/check-in">Check in to sell</Link><Link className="sf-link" href={`/fees?yard=${current.slug}`}>Drop-off fees</Link></div>
+        <div className="sf-cluster"><Link className="sf-btn" href={'/sell/check-in' + queryForYard(current.slug)}>Check in to sell</Link><Link className="sf-link" href={`/fees?yard=${encodeURIComponent(current.slug)}`}>Drop-off fees</Link></div>
       </div>
     </>
   );

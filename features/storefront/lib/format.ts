@@ -80,9 +80,9 @@ export function calendarDate(value: string | Date | null | undefined, withYear =
 }
 
 export function todayIn(tz: string | null | undefined, offsetDays = 0) {
-  const d = new Date(Date.now() + offsetDays * 86400000);
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: safeZone(tz), year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  return parts;
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: safeZone(tz), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const value = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day') + offsetDays)).toISOString().slice(0, 10);
 }
 
 // ---- Status labels (never show a raw enum) ----
@@ -186,31 +186,29 @@ function zonedParts(tz: string | null | undefined, at = new Date()) {
 
 export type ClosureLite = { date: string; reason?: string | null; isPartial?: boolean | null; openTime?: string | null; closeTime?: string | null };
 
-/** Today's hours in the yard's zone, taking a closure for today into account. */
+// Visit dates are UTC calendar keys (storefront-seller.dayOf), not instants
+// to shift a second time into the yard's zone. A full closure wins ties.
+export function exceptionText(c: ClosureLite) {
+  if (!c.isPartial) return 'Closed';
+  const time = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
+  if (!time.test(c.openTime || '') || !time.test(c.closeTime || '')) return 'Call for special hours';
+  return hoursText({ open: c.openTime, close: c.closeTime });
+}
+
 export function todayStatus(hours: Record<string, DayHours> | null | undefined, tz: string | null | undefined, closures: ClosureLite[] = []) {
   const { day, minutes } = zonedParts(tz);
   const today = todayIn(tz);
-  const closure = closures.find((c) => todayIn(tz, 0) === new Intl.DateTimeFormat('en-CA', { timeZone: safeZone(tz), year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(c.date)));
-  let h: DayHours = hours?.[day];
-  if (closure) h = closure.isPartial && closure.openTime && closure.closeTime ? { open: closure.openTime, close: closure.closeTime } : { closed: true };
-  const toMin = (s?: string | null) => (s && /^\d{1,2}:\d{2}$/.test(s) ? Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]) : null);
-  const o = toMin(h?.open);
-  const c = toMin(h?.close);
-  const open = !h?.closed && o !== null && c !== null && minutes >= o && minutes < c;
-  let nextOpen: string | null = null;
-  if (!open) {
-    if (!h?.closed && o !== null && minutes < o) nextOpen = `Opens today at ${clock(h?.open)}`;
-    else {
-      const closedDates = new Set(closures.filter((x) => !x.isPartial).map((x) => new Intl.DateTimeFormat('en-CA', { timeZone: safeZone(tz), year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(x.date))));
-      for (let i = 1; i <= 7 && !nextOpen; i++) {
-        const at = new Date(Date.now() + i * 86400000);
-        const d = zonedParts(tz, at).day;
-        const dh = hours?.[d];
-        if (dh && !dh.closed && dh.open && dh.close && !closedDates.has(todayIn(tz, i))) nextOpen = `Opens ${i === 1 ? 'tomorrow' : dayName(d).slice(0, 3)} ${clock(dh.open)}`;
-      }
-    }
-  }
-  return { day, today, open, nextOpen, text: hoursText(h), closureReason: closure?.reason || null, hasHours: Boolean(hours && Object.keys(hours).length) };
+  const matches = closures.filter((c) => c.date.slice(0, 10) === today);
+  const exception = matches.find((c) => !c.isPartial) || matches[0];
+  const h = exception ? { open: exception.openTime, close: exception.closeTime, closed: !exception.isPartial } : hours?.[day];
+  const toMin = (s?: string | null) => s && clock(s) ? Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]) : null;
+  const start = toMin(h?.open);
+  const end = toMin(h?.close);
+  const open = !h?.closed && start !== null && end !== null && minutes >= start && minutes < end;
+  const text = exception ? exceptionText(exception) : hoursText(h);
+  const label = exception && !exception.isPartial ? 'Closed today' : (exception ? 'Special hours today: ' : 'Today: ') + text;
+  return { day, today, open, text, exception, label: label + (exception?.reason ? ' · ' + exception.reason : ''),
+    hasHours: Boolean(exception || (hours && Object.keys(hours).length)) };
 }
 
 /** Group weekdays with the same hours: "Mon – Fri: 7:00 AM – 4:30 PM". */

@@ -8,6 +8,7 @@ import { IconMenu } from './icons';
 export type NavItem = { href: string; label: string };
 
 function isCurrent(pathname: string, href: string) {
+  href = href.split('?')[0];
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 

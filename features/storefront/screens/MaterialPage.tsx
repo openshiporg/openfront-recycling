@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { getMaterial, getPriceBoard, getPriceHistory, getYardRules, getPublicYards, type PricePoint } from '../lib/data/public';
+import { getBusiness, getMaterial, getPriceBoard, getPriceHistory, getYardRules, getPublicYards, type PricePoint } from '../lib/data/public';
 import { dateTime, label, list, methodsText, perUnit, shortDate, unitPriceText, weight, zoneName } from '../lib/format';
-import { LoadError, PageHead, StateCard } from '../components/ui';
+import { selectPublic, yardQuery } from '../lib/yard';
+import { ChooseYard, LoadError, PageHead, StateCard } from '../components/ui';
 import { priceText } from './PricesPage';
 import { metalPhoto } from './MaterialsPage';
 
@@ -42,18 +43,27 @@ function HistoryChart({ points, currency, tz }: { points: PricePoint[]; currency
 export default async function MaterialPage({ slug, yard }: { slug: string; yard?: string | null }) {
   const [matR, yardsR] = await Promise.all([getMaterial(slug), getPublicYards()]);
   if (!matR.ok) return (<><PageHead title="Material" /><LoadError what="this material" /></>);
+  if (!yardsR.ok) return <LoadError what="yard information" />;
+  const yards = yardsR.data;
+  const selected = selectPublic(yards, yard);
+  if (!selected) return <ChooseYard />;
+  const yardSlug = selected.slug;
+  const query = yardQuery(yardSlug);
   const m = matR.data;
-  if (!m) return (<><PageHead title="Not found" /><StateCard title="We don’t list that material" action={<Link className="sf-btn sf-btn-sm" href="/materials">All materials</Link>}>It may have been renamed. Search the materials list, or call the yard.</StateCard></>);
-  const yards = yardsR.ok ? yardsR.data : [];
-  const boardR = await getPriceBoard(yard || null);
+  if (!m) return (<><PageHead title="Not found" /><StateCard title="We don’t list that material" action={<Link className="sf-btn sf-btn-sm" href={'/materials' + query}>All materials</Link>}>It may have been renamed. Search the materials list, or call the yard.</StateCard></>);
+  const [boardR, historyR, rulesR] = await Promise.all([
+    getPriceBoard(yardSlug), getPriceHistory(m.slug, yardSlug, 90), getYardRules(yardSlug),
+  ]);
   const board = boardR.ok ? boardR.data : null;
-  const yardSlug = board?.yard.slug || yards[0]?.slug || null;
-  const [historyR, rulesR] = await Promise.all([getPriceHistory(m.slug, yardSlug, 90), yardSlug ? getYardRules(yardSlug) : Promise.resolve(null)]);
+  if (board && board.yard.id !== selected.id) return <ChooseYard />;
+  const business = board ? null : await getBusiness();
+  const settings = business?.ok ? business.data : null;
+  const currency = board?.currencyCode || settings?.currencyCode;
+  const weightUnit = board?.weightUnit || settings?.weightUnit;
   const entry = board?.entries.find((e) => e.materialId === m.id) || null;
   const rules = rulesR && rulesR.ok ? rulesR.data : null;
   const restrictions = (rules?.restrictions || []).filter((r) => r.materialSlug === m.slug || (!r.materialSlug && r.categoryName && r.categoryName === m.category?.name));
-  const tz = board?.yard.timezone || null;
-  const currency = board?.currencyCode || 'USD';
+  const tz = selected.timezone;
   const images = [m.imageUrl, ...m.images].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i);
   const specimen = metalPhoto(m.category?.slug, m.name);
   if (!images.length && specimen) images.push(specimen);
@@ -61,7 +71,7 @@ export default async function MaterialPage({ slug, yard }: { slug: string; yard?
 
   return (
     <>
-      <PageHead title={m.name} crumbs={[{ href: '/', label: 'Home' }, { href: '/materials', label: 'Materials' }, { label: m.name }]} lead={m.specName ? `Grade: ${m.specName}` : m.category?.name || undefined} />
+      <PageHead title={m.name} crumbs={[{ href: '/' + query, label: 'Home' }, { href: '/materials' + query, label: 'Materials' }, { label: m.name }]} lead={m.specName ? `Grade: ${m.specName}` : m.category?.name || undefined} />
       <div className="sf-wrap sf-section">
         <div className="sf-grid sf-split">
           <div className="sf-stack">
@@ -79,25 +89,25 @@ export default async function MaterialPage({ slug, yard }: { slug: string; yard?
               <p style={{ whiteSpace: 'pre-line', marginBottom: 0 }}>{m.preparationTips || 'Keep it separate from other materials and remove anything that isn’t this material. Anything left on is deducted at the scale and written on your ticket.'}</p>
             </div>
             <div className="sf-card sf-card-flat">
-              <h2 className="sf-h3">Price over 90 days{board ? ` at ${board.yard.name}` : ''}</h2>
-              {historyR.ok ? <HistoryChart points={historyR.data} currency={currency} tz={tz} /> : <p className="sf-muted">The price history could not be loaded just now.</p>}
+              <h2 className="sf-h3">Price over 90 days at {selected.name}</h2>
+              {historyR.ok && currency ? <HistoryChart points={historyR.data} currency={currency} tz={tz} /> : <p className="sf-muted">The price history could not be loaded just now.</p>}
             </div>
           </div>
           <aside className="sf-stack">
             <div className="sf-card">
-              <span className="sf-muted sf-small">{fee ? 'Drop-off fee' : 'We pay'}{board ? ` at ${board.yard.name}` : ''}</span>
+              <span className="sf-muted sf-small">{fee ? 'Drop-off fee' : 'We pay'} at {selected.name}</span>
               {entry && board ? (
                 <>
-                  <div className={`sf-price${fee ? ' sf-price-fee' : ''}`} style={{ fontSize: 40, lineHeight: 1.1 }}>{priceText(entry, currency)}</div>
+                  <div className={`sf-price${fee ? ' sf-price-fee' : ''}`} style={{ fontSize: 40, lineHeight: 1.1 }}>{priceText(entry, board.currencyCode)}</div>
                   <div className="sf-muted">{perUnit(entry.unit)}</div>
                   <p className="sf-small sf-muted" style={{ marginBottom: 0 }}>Published {dateTime(board.publishedAt, tz)} ({zoneName(tz)}).</p>
                 </>
-              ) : <p style={{ margin: '6px 0 0' }}>{board ? 'This yard does not post a price for it. Call for a quote.' : 'Prices are not published yet. Call the yard for a quote.'}</p>}
-              {m.minimumWeight && Number(m.minimumWeight) > 0 ? <p className="sf-small" style={{ marginBottom: 0 }}>Minimum load: {weight(m.minimumWeight, board?.weightUnit)}.</p> : null}
+              ) : <p style={{ margin: '6px 0 0' }}>{!boardR.ok ? 'Prices could not be loaded.' : board ? 'This yard does not post a price for it. Call for a quote.' : 'Prices are not published yet. Call the yard for a quote.'}</p>}
+              {weightUnit && m.minimumWeight && Number(m.minimumWeight) > 0 ? <p className="sf-small" style={{ marginBottom: 0 }}>Minimum load: {weight(m.minimumWeight, weightUnit)}.</p> : null}
               {m.acceptsFromPublic === false ? <p className="sf-note sf-note-warn" style={{ marginBottom: 0 }}>We buy this only from business accounts. <Link className="sf-link" href="/commercial">Open an account</Link>.</p> : null}
               {yards.length > 1 ? (
                 <nav className="sf-yardswitch" aria-label="Price at another yard" style={{ marginTop: 14 }}>
-                  {yards.map((y) => <Link key={y.id} href={`/materials/${m.slug}?yard=${y.slug}`} aria-current={y.slug === board?.yard.slug ? 'true' : undefined}>{y.name}</Link>)}
+                  {yards.map((y) => <Link key={y.id} href={`/materials/${m.slug}?yard=${encodeURIComponent(y.slug)}`} aria-current={y.slug === yardSlug ? 'true' : undefined}>{y.name}</Link>)}
                 </nav>
               ) : null}
             </div>
@@ -120,8 +130,8 @@ export default async function MaterialPage({ slug, yard }: { slug: string; yard?
                 ))}
               </div>
             ) : null}
-            <Link className="sf-btn" href="/sell/check-in">Check in to sell</Link>
-            <Link className="sf-btn sf-btn-ghost" href={`/calculator${yardSlug ? `?yard=${yardSlug}` : ''}`}>Estimate your load</Link>
+            <Link className="sf-btn" href={'/sell/check-in' + query}>Check in to sell</Link>
+            <Link className="sf-btn sf-btn-ghost" href={'/calculator' + query}>Estimate your load</Link>
           </aside>
         </div>
       </div>

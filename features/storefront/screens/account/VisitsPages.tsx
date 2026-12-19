@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { yardParam, yardQuery } from '../../lib/yard';
 import { getYardRules } from '../../lib/data/public';
 import { getVisit, getVisits } from '../../lib/data/seller';
 import { calendarDate, address, dateTime, label, shortDate } from '../../lib/format';
@@ -11,14 +12,15 @@ import { AccountTitle } from './AccountLayout';
 const badge = (s: string) => (s === 'booked' ? 'sf-badge-ok' : s === 'cancelled' || s === 'expired' ? 'sf-badge-alert' : '');
 
 /** S6 list */
-export async function VisitsPage() {
+export async function VisitsPage({ searchParams }: { searchParams?: Promise<{ yard?: string | string[] }> }) {
+  const query = yardQuery(yardParam((await searchParams)?.yard));
   const r = await getVisits();
   if (!r.ok) return <LoadError what="your visits" />;
   return (
     <>
-      <AccountTitle title="Visits"><Link className="sf-btn sf-btn-sm" href="/sell/check-in">New check-in</Link></AccountTitle>
+      <AccountTitle title="Visits"><Link className="sf-btn sf-btn-sm" href={'/sell/check-in' + query}>New check-in</Link></AccountTitle>
       {r.data.length === 0 ? (
-        <StateCard title="No visits yet" action={<Link className="sf-btn sf-btn-sm" href="/sell/check-in">Check in now</Link>}>Check in before you drive over and you’ll get a scale pass.</StateCard>
+        <StateCard title="No visits yet" action={<Link className="sf-btn sf-btn-sm" href={'/sell/check-in' + query}>Check in now</Link>}>Check in before you drive over and you’ll get a scale pass.</StateCard>
       ) : (
         <div className="sf-stack">
           {r.data.map((v) => (

@@ -39,6 +39,12 @@ export function StateCard({ title, children, action, tone = 'neutral', role }: {
   );
 }
 
+export function ChooseYard() {
+  return <StateCard title="Choose a public yard" action={<Link className="sf-btn" href="/locations">See locations</Link>}>
+    This location is unavailable for public drop-offs.
+  </StateCard>;
+}
+
 export function LoadError({ what = 'this page' }: { what?: string }) {
   return (
     <StateCard title="We couldn’t load this" tone="alert" action={<Link className="sf-btn sf-btn-sm" href="">Try again</Link>}>

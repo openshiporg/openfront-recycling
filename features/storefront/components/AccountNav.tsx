@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { navigationYard, yardQuery } from '../lib/yard';
 import { signOutAction } from '../lib/actions';
 
 const ITEMS = [
@@ -20,12 +21,15 @@ const ITEMS = [
 ];
 
 export function AccountNav({ extra = [] }: { extra?: Array<{ href: string; label: string }> }) {
-  const p = usePathname() || '';
+  const p = usePathname();
+  const search = useSearchParams();
+  if (p == null || search == null) return null;
+  const query = yardQuery(navigationYard(search));
   return (
     <nav className="sf-acctnav" aria-label="Your account">
       {[...ITEMS, ...extra].map((i) => {
         const current = 'exact' in i && i.exact ? p === i.href : p === i.href || p.startsWith(`${i.href}/`);
-        return <Link key={i.href} href={i.href} aria-current={current ? 'page' : undefined}>{i.label}</Link>;
+        return <Link key={i.href} href={i.href.includes('?') ? i.href : i.href + query} aria-current={current ? 'page' : undefined}>{i.label}</Link>;
       })}
       <form action={signOutAction}><button type="submit">Sign out</button></form>
     </nav>

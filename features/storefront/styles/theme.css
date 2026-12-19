@@ -1,22 +1,24 @@
-/* Assay: warm paper, ink and fine rules. Retain shared token names for forms. */
+/* Looproom: reclaimed paper, charcoal and copper. Retain shared token names for forms. */
 [data-storefront] {
-  --sf-page: #fdf5eb;
+  --sf-page: #ded7c6;
+  --sf-paper: url('/storefront/looproom/paper.webp');
+  --sf-copper: #ff934a;
   --sf-header: var(--sf-page);
-  --sf-card: #fffaf4;
+  --sf-card: #fffdf5;
   --sf-card-edge: #d6ccbf;
   --sf-rule: #d1c7ba;
   --sf-rust: #211f1c;
   --sf-rust-strong: #292620;
   --sf-rust-deep: #171511;
-  --sf-orange: #302c26;
-  --sf-orange-deep: #171511;
+  --sf-orange: #191a16;
+  --sf-orange-deep: #191a16;
   --sf-band: #302c26;
   --sf-ember: #a17a4c;
   --sf-footer: #201e1b;
   --sf-footer-text: #fdf5eb;
   --sf-footer-muted: #dfd6ca;
-  --sf-ink: #171511;
-  --sf-ink-muted: #5d554c;
+  --sf-ink: #191a16;
+  --sf-ink-muted: #514a41;
   --sf-on-rust: #fffaf4;
   --sf-on-rust-muted: #f1e8dc;
 
@@ -30,8 +32,8 @@
   --sf-focus: #1d5fa8;
 
   /* Type */
-  --sf-font-display: var(--font-sf-display), Georgia, serif;
-  --sf-font-body: var(--font-sf-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sf-font-display: var(--sf-font-body);
+  --sf-font-body: 'Helvetica Neue', Arial, sans-serif;
   --sf-font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   /* Shape */

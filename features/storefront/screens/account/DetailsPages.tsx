@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getYardRules, getYards } from '../../lib/data/public';
 import { getIdentity, getOverview, getVehicles, getViewer } from '../../lib/data/seller';
+import { navigationYard, selectPublic } from '../../lib/yard';
 import { label, shortDate } from '../../lib/format';
 import { LoadError } from '../../components/ui';
 import { IdentityForm, ProfileForm, RemoveVehicleButton, VehicleForm } from '../../components/forms/SellerForms';
@@ -13,9 +14,11 @@ export async function ProfilePage({ welcome, next }: { welcome?: boolean; next?:
   const [o, viewer, yards] = await Promise.all([getOverview(), getViewer(), getYards()]);
   if (!o.ok || !viewer.ok || !viewer.data) return <LoadError what="your details" />;
   const methods = new Set<string>();
-  if (yards.ok && yards.data[0]) {
-    const rr = await getYardRules(yards.data[0].slug);
-    (rr.ok && rr.data ? rr.data.payoutMethods : yards.data[0].payoutMethods || []).forEach((m) => methods.add(m));
+  const slug = navigationYard(new URLSearchParams({ next: safe(next) }));
+  const selected = yards.ok ? selectPublic(yards.data, slug) : null;
+  if (selected) {
+    const rr = await getYardRules(selected.slug);
+    (rr.ok && rr.data ? rr.data.payoutMethods : selected.payoutMethods || []).forEach((m) => methods.add(m));
   }
   return (
     <>
@@ -68,7 +71,7 @@ export async function VehiclesPage({ next }: { next?: string | null }) {
                 <span><strong className="sf-mono">{veh.plate}</strong>{veh.plateRegion ? ` (${veh.plateRegion})` : ''} · {[veh.color, veh.make, veh.model].filter(Boolean).join(' ') || label('vehicleKind', veh.kind)}</span>
                 <span className="sf-link">Edit</span>
               </summary>
-              <div style={{ marginTop: 16 }}><VehicleForm vehicle={veh} /></div>
+              <div style={{ marginTop: 16 }}><VehicleForm vehicle={veh} next={safe(next)} /></div>
               <div style={{ marginTop: 10 }}><RemoveVehicleButton id={veh.id} /></div>
             </details>
           ))}
